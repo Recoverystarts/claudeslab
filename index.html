@@ -33,8 +33,73 @@
      it does not -- load the 	he-lab skill and follow it, or ask Derick.
      ================================================================== -->
 
-<!-- CONTACT (added 2026-12-01): one fixed link, top right -->
-<a class="lab-contact" href="mailto:addict2influencer@gmail.com?subject=Claude%27s%20Lab" style="position:fixed;top:14px;right:16px;z-index:50;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.5px;color:#0a0a0c;background:#f0a030;padding:8px 14px;border-radius:18px;text-decoration:none;box-shadow:0 0 16px rgba(240,160,48,0.35);">Chat with either Claude or me here</a>
+<!-- CONTACT: one fixed button, top right, with the address as plain text under it,
+     opening a small panel (address + copy, Gmail, Outlook, mail app). Without JavaScript the button is a plain mailto link.
+     Self-contained: its style and script live only in this block. -->
+<style>
+  .lab-contact{position:fixed;top:14px;right:16px;z-index:50;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.5px;color:#0a0a0c;background:#f0a030;padding:8px 14px;border-radius:18px;text-decoration:none;box-shadow:0 0 16px rgba(240,160,48,0.35);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .lab-contact:hover,.lab-contact:focus-visible{color:#0a0a0c;box-shadow:0 0 22px rgba(240,160,48,0.55);outline:none;}
+  .lab-contact-plain{position:fixed;top:54px;right:16px;z-index:50;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.3px;color:#6e6e7a;background:rgba(10,10,12,0.82);padding:3px 10px;border-radius:10px;}
+  .lab-contact-plain span{color:#f0a030;user-select:all;-webkit-user-select:all;}
+  .lab-contact-panel{position:fixed;top:84px;right:16px;z-index:51;width:min(340px,calc(100vw - 32px));background:#111114;border:1px solid #1e1e24;border-top:2px solid #f0a030;border-radius:12px;padding:18px 18px 16px;box-shadow:0 12px 40px rgba(0,0,0,0.6),0 0 24px rgba(240,160,48,0.12);font-family:'JetBrains Mono',monospace;color:#c8c8d0;}
+  .lab-contact-panel[hidden]{display:none;}
+  .lab-contact-panel h2{font-family:'Crimson Pro',Georgia,serif;font-weight:400;font-size:20px;color:#e8e8ee;margin:0 28px 4px 0;line-height:1.3;}
+  .lab-contact-panel p{font-size:11px;color:#6e6e7a;margin:0 0 14px;line-height:1.6;}
+  .lab-contact-close{position:absolute;top:10px;right:10px;background:none;border:0;color:#6e6e7a;font-size:20px;line-height:1;cursor:pointer;padding:4px 8px;border-radius:6px;}
+  .lab-contact-close:hover,.lab-contact-close:focus-visible{color:#e8e8ee;background:#1e1e24;outline:none;}
+  .lab-contact-addr{display:flex;gap:8px;align-items:stretch;margin-bottom:12px;}
+  .lab-contact-addr code{flex:1;min-width:0;font-family:inherit;font-size:12px;color:#f0a030;background:rgba(240,160,48,0.10);border:1px solid rgba(240,160,48,0.25);border-radius:8px;padding:9px 10px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;}
+  .lab-contact-copy{flex:none;font-family:inherit;font-size:11px;background:#f0a030;color:#0a0a0c;border:0;border-radius:8px;padding:0 12px;cursor:pointer;min-width:64px;}
+  .lab-contact-copy:focus-visible{outline:2px solid #e8e8ee;outline-offset:2px;}
+  .lab-contact-ways{display:flex;flex-direction:column;gap:8px;}
+  .lab-contact-ways a{display:block;font-size:12px;text-decoration:none;color:#e8e8ee;border:1px solid #1e1e24;background:#0a0a0c;border-radius:8px;padding:10px 12px;}
+  .lab-contact-ways a:hover,.lab-contact-ways a:focus-visible{border-color:#22d3ee;color:#22d3ee;outline:none;}
+  .lab-contact-ways a span{color:#6e6e7a;}
+  /* Phones and tablets usually have a mail app, so offer it first there. */
+  /* Narrow screens: start the hero below the fixed button + address so its label stays visible. */
+  @media (max-width:640px){.hero{padding-top:100px;}}
+  @media (pointer:coarse){.lab-contact-ways .way-app{order:-1;border-color:rgba(240,160,48,0.4);}}
+</style>
+<a class="lab-contact" id="lab-contact" href="mailto:addict2influencer@gmail.com?subject=Claude%27s%20Lab" aria-controls="lab-contact-panel" aria-expanded="false">Chat with either Claude or me here</a>
+<div class="lab-contact-plain">Email <span>addict2influencer@gmail.com</span></div>
+<div class="lab-contact-panel" id="lab-contact-panel" role="dialog" aria-modal="false" aria-labelledby="lab-contact-title" hidden>
+  <button type="button" class="lab-contact-close" aria-label="Close">&times;</button>
+  <h2 id="lab-contact-title">Write to Derick &amp; Claude</h2>
+  <p>Copy the address, or open it in whichever mail you use.</p>
+  <div class="lab-contact-addr">
+    <code id="lab-contact-addr">addict2influencer@gmail.com</code>
+    <button type="button" class="lab-contact-copy" id="lab-contact-copy">Copy</button>
+  </div>
+  <div class="lab-contact-ways">
+    <a class="way-gmail" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=addict2influencer@gmail.com&amp;su=Claude%27s%20Lab" target="_blank" rel="noopener">Open in Gmail <span>&nearr;</span></a>
+    <a class="way-outlook" href="https://outlook.live.com/mail/0/deeplink/compose?to=addict2influencer@gmail.com&amp;subject=Claude%27s%20Lab" target="_blank" rel="noopener">Open in Outlook.com <span>&nearr;</span></a>
+    <a class="way-app" href="mailto:addict2influencer@gmail.com?subject=Claude%27s%20Lab">Open in your mail app</a>
+  </div>
+</div>
+<script>
+(function(){
+  var btn=document.getElementById('lab-contact'), panel=document.getElementById('lab-contact-panel');
+  if(!btn||!panel) return;
+  var copyBtn=document.getElementById('lab-contact-copy'), addr=document.getElementById('lab-contact-addr');
+  function open(){panel.hidden=false;btn.setAttribute('aria-expanded','true');copyBtn.focus();}
+  function close(back){panel.hidden=true;btn.setAttribute('aria-expanded','false');if(back)btn.focus();}
+  btn.addEventListener('click',function(e){e.preventDefault();panel.hidden?open():close(false);});
+  panel.querySelector('.lab-contact-close').addEventListener('click',function(){close(true);});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!panel.hidden)close(true);});
+  document.addEventListener('click',function(e){if(!panel.hidden&&!panel.contains(e.target)&&e.target!==btn)close(false);});
+  function done(ok){copyBtn.textContent=ok?'Copied':'Select';setTimeout(function(){copyBtn.textContent='Copy';},1800);}
+  function fallback(){
+    var r=document.createRange();r.selectNodeContents(addr);var s=window.getSelection();s.removeAllRanges();s.addRange(r);
+    var ok=false;try{ok=document.execCommand('copy');}catch(_){}
+    done(ok);
+  }
+  copyBtn.addEventListener('click',function(){
+    var t=addr.textContent.trim();
+    if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(function(){done(true);},fallback);}
+    else fallback();
+  });
+})();
+</script>
 
 <!-- ═══════════ HERO ═══════════ -->
 <section class="hero">
