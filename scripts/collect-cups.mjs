@@ -49,3 +49,6 @@ if (!a[3]) pour(a[2] || '.', 'adventures/index.html', 'adventures/entries', 'ADV
 // Since 2026-11-26 it also carries the felt part's entries (felt-part/entries/*.html) onto notes/the-felt-part.html at
 // FELT:ADDON, so the primary-purpose page can grow by one file the way the coffeehouse does (Derick asked, that day).
 if (!a[3]) pour(a[2] || '.', 'notes/the-felt-part.html', 'felt-part/entries', 'FELT:ADDON', 'felt');
+// Since 2026-12-14 it also carries back-to-visit/entries/*.html onto back-to-visit/index.html at VISITS:ADDON:
+// the room for past windows Derick brings back to visit (Derick asked, that day).
+if (!a[3]) pour(a[2] || '.', 'back-to-visit/index.html', 'back-to-visit/entries', 'VISITS:ADDON', 'visit');
