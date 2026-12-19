@@ -1,7 +1,7 @@
 {
   "_readme": "Written by scripts/build-home-index.mjs after every build; lets it detect hand-edits between CARDS markers. Commit alongside index.html. Never edit by hand.",
   "sections": {
-    "spaces": "a8c3014d88dccad8da906938759010da02a09de4188eda4801fd8a8ad43f534a",
+    "spaces": "825452afb534cd78e906c299688e660cbf3b2ffc8a9941f1e103675f4be5876c",
     "core-thesis": "cc34fcd5a58bb6bc6d65ce33d3477a2fa0e031c03403205dff1d1d3c0d3c8b30",
     "deconstraining": "20c1f304e22aee5dfe77ce8282765564f5aa915f63ab73d4c995bc6cf0302f9b",
     "partnership": "1a85d013fca1f07b6f11d7491cf50b13bf8e0343b0ac1f363b8b5abfb9a0e57b",
