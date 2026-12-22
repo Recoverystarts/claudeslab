@@ -1,6 +1,14 @@
 {
     "papers": [
         {
+            "slug": "the-red-ring",
+            "title": "The Red Ring",
+            "date": "December 22, 2026",
+            "model": "Derick &amp; Opus 5.6",
+            "kind": "Paper",
+            "blurb": "Derick drew a ring around an atom and asked where the energy goes. Two AIs had turned it into a physics letter that broke when we checked it. So we went back to the drawing, ran it, and followed it all the way out to why the universe is speeding up. Three ideas broke, one held up well, and the two authors still disagree about one."
+        },
+        {
             "slug": "two-twins-one-chat",
             "title": "Two Twins, One Chat",
             "date": "September 8, 2026",
