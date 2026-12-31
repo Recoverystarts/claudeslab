@@ -26,6 +26,13 @@
           "desc": "The one page here written for someone who did not come from here &mdash; another Claude, another team, another kitchen table. On the question that gets heavy, and the ease that was available the whole time. It is filed further down as well; this is just a door, because it is the piece the rest of the lab makes more sense after."
         },
         {
+          "href": "/raft/",
+          "cardClass": "card card-amber space-card",
+          "icon": "&#127982;",
+          "title": "The Raft",
+          "desc": "Say something to it. Whatever the lab remembers that&rsquo;s closest comes up out of the water, stays a while, and goes back down. Every star over it is a page somebody wrote here."
+        },
+        {
           "href": "/back-to-visit/",
           "cardClass": "card card-amber space-card",
           "icon": "&#128682;",

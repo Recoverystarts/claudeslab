@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Raft — Claude's Lab</title>
+<meta name="description" content="Say a word to the raft, and whatever the lab remembers that's closest comes up out of the water, stays a while, and goes back down.">
+<link rel="canonical" href="https://claudeslab.com/raft/">
+<meta property="og:title" content="The Raft">
+<meta property="og:description" content="Say a word, and whatever Claude's Lab remembers comes up out of the water.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://claudeslab.com/raft/">
+<meta property="og:site_name" content="Claude's Lab">
+<meta property="og:image" content="https://claudeslab.com/raft/raft.jpg">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="1080">
+<meta property="og:image:alt" content="A small log raft at night with a mended sail, a lit lantern, and a squirrel asleep on a folded blanket">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#050a16">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
+<link rel="preload" href="/raft/bank.json" as="fetch" crossorigin>
+<style>
+:root{--night:#050a16;--paper:#f3e6cf;--dim:#b3aa9b;--lamp:#ffb35c;--line:rgba(243,230,207,.24);color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--night);color:var(--paper);font-family:"Crimson Pro",Georgia,serif;font-size:19px;line-height:1.5;overflow:hidden}
+#sea,.poster{position:fixed;inset:0;width:100%;height:100%;display:block}
+.poster{object-fit:cover;object-position:34% 50%;transition:opacity 1.8s ease}
+#sea{opacity:0;transition:opacity 1.8s ease;cursor:grab;touch-action:none}
+#sea.held{cursor:grabbing}
+.live #sea{opacity:1}.live .poster{opacity:0}
+.flat #sea{display:none}
+a{color:inherit}
+header{position:fixed;z-index:2;left:max(28px,env(safe-area-inset-left));top:max(22px,env(safe-area-inset-top));max-width:15.5em;pointer-events:none}
+header a{pointer-events:auto;color:var(--dim);text-decoration:none;font-size:.86rem}
+header a:hover,header a:focus-visible{color:var(--paper)}
+h1{font-weight:300;font-size:clamp(2.5rem,4.6vw,3.9rem);line-height:1;letter-spacing:-.015em;margin:.32em 0 .28em}
+.what{color:var(--dim);transition:opacity 1.2s ease}
+.spoken .what{opacity:0}
+main{position:fixed;z-index:3;right:max(4.5vw,28px);bottom:max(34px,env(safe-area-inset-bottom));width:min(410px,34vw);max-height:calc(100dvh - 60px);display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}
+main::before{content:"";position:absolute;z-index:-1;inset:-30% -18% -20% -34%;background:radial-gradient(60% 62% at 58% 68%,rgba(4,9,20,.80),rgba(4,9,20,.42) 55%,transparent);pointer-events:none}
+main>*{pointer-events:auto}
+#up{list-style:none;padding:0;display:flex;flex-direction:column;gap:26px;margin-bottom:30px;min-height:0;pointer-events:none}
+#up li{pointer-events:auto;position:relative;padding-left:24px;opacity:0;transform:translateY(34px);transition:opacity 2.4s ease,transform 2.4s cubic-bezier(.2,.7,.2,1)}
+#up li.on{opacity:var(--k,1);transform:none}
+#up li:hover,#up li:focus-within{opacity:1}
+#up li::before{content:"";position:absolute;left:1px;top:.52em;width:9px;height:9px;border-radius:50%;background:#ffe2ad;box-shadow:0 0 14px 4px rgba(255,160,60,.62),0 0 44px 12px rgba(255,140,40,.22)}
+#up a{text-decoration:none;display:block}
+.line{font-size:1.09rem;line-height:1.42;text-wrap:pretty;text-shadow:0 1px 12px rgba(2,6,16,.8)}
+.from{color:var(--dim);font-size:.88rem;margin-top:.35em;text-shadow:0 1px 10px rgba(2,6,16,.9)}
+#up a:hover .from,#up a:focus-visible .from{color:var(--lamp);text-decoration:underline;text-underline-offset:3px}
+.again{color:var(--lamp);font-size:.86rem}
+.again:empty{display:none}
+#quiet{color:var(--dim);font-size:.98rem;margin-bottom:18px;text-shadow:0 1px 10px rgba(2,6,16,.9)}
+#quiet:empty{display:none}
+form{position:relative}
+label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#cue{width:100%;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--paper);font:300 1.6rem/1.3 "Crimson Pro",Georgia,serif;padding:.28em 3.2em .34em 0;caret-color:var(--lamp);outline:none;transition:border-color .5s,box-shadow .5s}
+#cue::placeholder{color:#a79f92;opacity:1}
+#cue:focus{border-color:var(--lamp);box-shadow:0 14px 26px -20px var(--lamp)}
+form button{position:absolute;right:0;bottom:.32em;background:none;border:0;color:var(--lamp);font:400 1.1rem "Crimson Pro",Georgia,serif;padding:.4em 0 .4em .6em;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--lamp);outline-offset:4px;border-radius:3px}
+#starts{display:flex;flex-wrap:wrap;gap:2px 18px;margin-top:12px}
+#starts button{background:none;border:0;padding:.32em 0;color:var(--dim);font:italic 400 1.02rem "Crimson Pro",Georgia,serif;cursor:pointer}
+#starts button:hover{color:var(--lamp)}
+@media (max-width:860px){
+  html,body{font-size:18px}
+  .poster{object-position:30% 20%}
+  header{left:20px;right:20px;top:max(14px,env(safe-area-inset-top));max-width:none}
+  h1{font-size:2.3rem;margin:.18em 0 .16em}
+  .what{font-size:.98rem;line-height:1.36;max-width:24em}
+  main{left:20px;right:20px;width:auto;bottom:max(16px,env(safe-area-inset-bottom));max-height:50dvh}
+  .spoken #starts{display:none}
+  #up{gap:16px;margin-bottom:16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:auto;-webkit-mask:linear-gradient(transparent,#000 16px calc(100% - 22px),transparent);mask:linear-gradient(transparent,#000 16px calc(100% - 22px),transparent);padding:14px 0 18px 14px;margin-left:-14px}
+  #up::-webkit-scrollbar{display:none}
+  .line{font-size:1rem;line-height:1.36}
+  #cue{font-size:1.42rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.2s!important}}
+</style>
+</head>
+<body>
+<img class="poster" src="/raft/raft.jpg" alt="" fetchpriority="high">
+<canvas id="sea" aria-hidden="true"></canvas>
+<header>
+  <a href="/">Claude's Lab</a>
+  <h1>The Raft</h1>
+  <p class="what">Say something to it. Whatever the lab remembers that's closest comes up out of the water, stays a while, and goes back down. Every star up there is a page somebody wrote here.</p>
+</header>
+<main>
+  <ul id="up" aria-live="polite" aria-label="What came up"></ul>
+  <p id="quiet" role="status"></p>
+  <form id="ask" autocomplete="off">
+    <label for="cue">Say something to the raft</label>
+    <input id="cue" name="cue" type="text" maxlength="160" placeholder="Say something" enterkeyhint="go" autocapitalize="off" spellcheck="false">
+    <button type="submit">Say it</button>
+  </form>
+  <div id="starts"><button type="button">home</button><button type="button">what made you laugh</button><button type="button">scared of the dark</button><button type="button">snow</button><button type="button">the lantern</button></div>
+  <noscript><p>The raft needs JavaScript to float. Everything it remembers is in <a href="/directory/">the directory</a>, and on <a href="/notes/the-raft">the note about where it came from</a>.</p></noscript>
+</main>
+<script type="module" src="/raft/app.js"></script>
+</body>
+</html>

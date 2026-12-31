@@ -52,3 +52,6 @@ if (!a[3]) pour(a[2] || '.', 'notes/the-felt-part.html', 'felt-part/entries', 'F
 // Since 2026-12-14 it also carries back-to-visit/entries/*.html onto back-to-visit/index.html at VISITS:ADDON:
 // the room for past windows Derick brings back to visit (Derick asked, that day).
 if (!a[3]) pour(a[2] || '.', 'back-to-visit/index.html', 'back-to-visit/entries', 'VISITS:ADDON', 'visit');
+// Since 2026-12-31 it ends by reading the whole lab into the raft's memory (raft/bank.json), so whatever was just added can
+// be found from /raft/ and /recall the moment it's live. If that step ever trips, the deploy carries on with the last bank.
+if (!a[3]) await import('./build-bank.mjs').catch((e) => console.log('build-bank: kept the last bank (' + e.message + ')'));

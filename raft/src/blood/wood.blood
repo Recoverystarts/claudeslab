@@ -1,0 +1,290 @@
+/// What the raft is made of: logs, rope, canvas, a lantern, and the few things it carries.
+namespace bloodshot.the_raft
+
+/// A mesh with a colour on every vertex.
+priv struct Piece { mesh: bloodshot.Mesh3D, paint: Vec<bloodshot.Paint3D> }
+priv fn blank() -> Piece { Piece { mesh: bloodshot.Mesh3D {}, paint: [] } }
+priv fn dab(mut p: Piece, at: bloodshot.V3, n: bloodshot.V3, u: f32, v: f32, tint: bloodshot.V3) {
+    p.mesh.vertex(at, n, u, v)
+    p.paint.push(bloodshot.Paint3D { tint: tint.clamp(p3(0.0, 0.0, 0.0), p3(1.0, 1.0, 1.0)), source: at })
+}
+/// Take a whole mesh in one colour.
+priv fn take(mut p: Piece, m: bloodshot.Mesh3D, at: bloodshot.Transform3D, tint: bloodshot.V3) {
+    p.mesh.push_mesh(m, at)
+    for i in 0..m.positions.len() { p.paint.push(bloodshot.Paint3D { tint, source: at.point(m.positions[i]) }) }
+}
+priv fn stitch(mut p: Piece, base: u64, rows: u64, cols: u64) {
+    for i in 0..rows { for j in 0..cols {
+        let a = base + i*(cols + 1) + j
+        p.mesh.triangle(a, a + 1, a + cols + 1)
+        p.mesh.triangle(a + 1, a + cols + 2, a + cols + 1)
+    } }
+}
+
+priv fn log_radius(n: noise.Noise, seed: f32, length: f32, radius: f32, x: f32, a: f32) -> f32 {
+    let ca = std.f32.cos(a)
+    let sa = std.f32.sin(a)
+    let grain = n.fractal3(x*1.3 + seed*7.0, ca*3.4 + seed, sa*3.4, noise.Fractal {}).value
+    let ridge = std.f32.abs(n.fractal3(x*2.2 + seed*3.0, ca*7.0, sa*7.0 + seed, noise.Fractal {}).value)
+    let knot_x = length*(0.28*std.f32.sin(seed*5.1))
+    let turn = a - 1.2 - 0.5*std.f32.sin(seed*2.7)
+    let kd = (x - knot_x)*(x - knot_x)*90.0 + turn*turn*9.0
+    let u = std.f32.abs(x)/(length*0.5)
+    let round = 1.0 - 0.10*std.f32.pow(ui.clamp01((u - 0.965)/0.035), 2.0)
+    radius*round*(1.0 + 0.060*grain - 0.105*std.f32.pow(ui.clamp01(1.0 - ridge*3.2), 3.0) + 0.05*std.f32.exp(-kd) + 0.035*std.f32.sin(x*1.4 + seed*4.0))
+}
+@inline priv fn log_bend(seed: f32, x: f32) -> f32 { 0.014*std.f32.sin(x*1.15 + seed*3.3) }
+/// What a log is: a seed, a length, a girth.
+@derive(Copy)
+priv struct Trunk { seed: f32, length: f32, radius: f32 }
+priv fn log_point(n: noise.Noise, k: Trunk, x: f32, a: f32) -> bloodshot.V3 {
+    let r = log_radius(n, k.seed, k.length, k.radius, x, a)
+    p3(x, std.f32.sin(a)*r, std.f32.cos(a)*r + log_bend(k.seed, x))
+}
+
+/// One log along x. Every one of these was the whole plan once.
+priv fn log_piece(n: noise.Noise, seed: f32, length: f32, radius: f32, rows: u64, cols: u64) -> Piece {
+    let p = blank()
+    let k = Trunk { seed, length, radius }
+    let base: u64 = 0
+    for i in 0..rows + 1 {
+        let s = 2.0*i.to_f32()/rows.to_f32() - 1.0
+        // Rows crowd toward the cut ends, where the edge shows.
+        let x = length*0.5*(0.72*s + 0.28*s*s*s)
+        for j in 0..cols + 1 {
+            let a = std.f32.TAU*j.to_f32()/cols.to_f32()
+            let at = log_point(n, k, x, a)
+            let e = 0.006
+            let dx = log_point(n, k, std.f32.min(length*0.5, x + e), a).sub(log_point(n, k, std.f32.max(-length*0.5, x - e), a))
+            let da = log_point(n, k, x, a + 0.04).sub(log_point(n, k, x, a - 0.04))
+            let ridge = std.f32.abs(n.fractal3(x*2.2 + seed*3.0, std.f32.cos(a)*7.0, std.f32.sin(a)*7.0 + seed, noise.Fractal {}).value)
+            let grain = n.fractal3(x*6.0 + seed, std.f32.cos(a)*14.0, std.f32.sin(a)*14.0, noise.Fractal {}).value
+            let bark = p3(0.105, 0.060, 0.034).lerp(p3(0.30, 0.195, 0.115), ui.clamp01(0.45 + 1.3*grain)).lerp(p3(0.022, 0.013, 0.009), std.f32.pow(ui.clamp01(1.0 - ridge*4.0), 2.0)*0.88)
+            let worn = bark.lerp(p3(0.36, 0.25, 0.155), ui.clamp01(std.f32.sin(a)*1.5 - 0.75)*0.55)
+            let wet = worn.lerp(p3(0.030, 0.026, 0.020), ui.clamp01(-std.f32.sin(a)*1.6 - 0.1)*0.8)
+            dab(mut p, at, dx.cross(da).unit(), x, a, wet)
+        }
+    }
+    for i in 0..rows { for j in 0..cols {
+        let a = base + i*(cols + 1) + j
+        p.mesh.triangle(a, a + cols + 1, a + 1)
+        p.mesh.triangle(a + 1, a + cols + 1, a + cols + 2)
+    } }
+    // The cut ends, with their years on them.
+    for side in [-1.0f32, 1.0f32] {
+        let x = side*length*0.5
+        let start = p.mesh.positions.len()
+        let rings: u64 = 22
+        for r in 0..rings + 1 {
+            let f = r.to_f32()/rings.to_f32()
+            for j in 0..cols + 1 {
+                let a = std.f32.TAU*j.to_f32()/cols.to_f32()
+                let edge = log_point(n, k, x, a)
+                let at = p3(x + side*0.006*(1.0 - f*f), edge.y*f, log_bend(seed, x) + (edge.z - log_bend(seed, x))*f)
+                let wob = f + 0.035*std.f32.sin(a*2.0 + seed) + 0.02*std.f32.sin(a*5.0 + seed*3.0)
+                let year = 0.5 + 0.5*std.f32.sin(wob*58.0)
+                let wood = p3(0.52, 0.34, 0.185).lerp(p3(0.30, 0.165, 0.080), year*0.75).lerp(p3(0.16, 0.085, 0.045), ui.clamp01(f*12.0 - 10.9))
+                let crack = ui.clamp01(1.0 - std.f32.abs(std.f32.sin((a - seed*1.7)*0.5))*26.0*f - (1.0 - f)*0.4)
+                dab(mut p, at, p3(side, 0.0, 0.0), at.y, at.z, wood.lerp(p3(0.05, 0.03, 0.02), crack*0.8))
+            }
+        }
+        for r in 0..rings { for j in 0..cols {
+            let a = start + r*(cols + 1) + j
+            if side > 0.0 { p.mesh.triangle(a, a + cols + 1, a + cols + 2); p.mesh.triangle(a, a + cols + 2, a + 1) }
+            else { p.mesh.triangle(a, a + cols + 2, a + cols + 1); p.mesh.triangle(a, a + 1, a + cols + 2) }
+        } }
+    }
+    p
+}
+
+/// Rope along a path: three strands laid round each other.
+priv fn lay_rope(mut p: Piece, path: [bloodshot.V3], radius: f32, sides: u64, twist: f32, tint: bloodshot.V3) {
+    let n = path.len
+    if n < 2 { return }
+    let start = p.mesh.positions.len()
+    let side = p3(0.0, 1.0, 0.0)
+    let run: f32 = 0.0
+    for i in 0..n {
+        let lo = path[if i == 0 { 0u64 } else { i - 1 }]
+        let hi = path[std.num.min<u64>(n - 1, i + 1)]
+        let along = hi.sub(lo).unit()
+        side = side.sub(along.mul(along.dot(side))).unit()
+        if side.length() < 0.5 { side = along.cross(p3(0.3, 0.2, 0.9)).unit() }
+        let up = along.cross(side).unit()
+        if i > 0 { run += path[i].distance(path[i - 1]) }
+        for q in 0..sides + 1 {
+            let a = std.f32.TAU*q.to_f32()/sides.to_f32()
+            let lay = std.f32.abs(std.f32.sin(1.5*(a - run*twist)))
+            let r = radius*(0.80 + 0.26*lay)
+            let d = side.mul(std.f32.cos(a)).add(up.mul(std.f32.sin(a)))
+            dab(mut p, path[i].add(d.mul(r)), d, run, a, tint.mul(0.42 + 0.72*lay))
+        }
+    }
+    for i in 0..n - 1 { for q in 0..sides {
+        let a = start + i*(sides + 1) + q
+        p.mesh.triangle(a, a + 1, a + sides + 1)
+        p.mesh.triangle(a + 1, a + sides + 2, a + sides + 1)
+    } }
+}
+
+/// Turns of rope holding a beam down to a log.
+priv fn lash(mut p: Piece, x: f32, z: f32, beam_y: f32, beam_r: f32, log_r: f32, seed: f32) {
+    let hemp = p3(0.46, 0.33, 0.185)
+    for k in 0..3 {
+        let path: Vec<bloodshot.V3> = []
+        let off = (k.to_f32() - 1.0)*0.034 + 0.004*std.f32.sin(seed*3.0 + k.to_f32())
+        for i in 0..29 {
+            let a = std.f32.TAU*i.to_f32()/28.0
+            // Over the beam, down the sides of the log.
+            let up = std.f32.sin(a)
+            let y = if up > 0.0 { beam_y + up*(beam_r + 0.016) } else { beam_y + up*(log_r*0.95) }
+            let half = if up > 0.0 { (beam_r + 0.020)*(1.0 + 0.10*up) } else { beam_r + 0.022 + 0.030*(-up) }
+            path.push(p3(x + std.f32.cos(a)*half, y, z + off + 0.010*std.f32.sin(a*0.5)))
+        }
+        lay_rope(mut p, path, 0.0145, 9, 85.0, hemp.mul(0.88 + 0.10*std.f32.sin(seed + k.to_f32()*2.0)))
+    }
+}
+
+priv fn canvas_at(n: noise.Noise, u: f32, v: f32) -> bloodshot.V3 {
+    // u across (-1..1), v down (0 at the yard, 1 at the foot).
+    let belly = (1.0 - u*u*0.86)*std.f32.sin(std.f32.PI*std.f32.min(1.0, 0.10 + v*0.93))*0.30
+    let gather = 0.012*std.f32.sin(u*21.0)*(1.0 - v)*(1.0 - v) + 0.008*n.fractal2(u*3.0, v*3.0 + 4.0, noise.Fractal {}).value
+    let pinch = 1.0 - 0.055*std.f32.sin(v*std.f32.PI)
+    let scallop = 0.020*(1.0 - v)*std.f32.abs(std.f32.sin(u*14.2))
+    p3(belly + gather, 1.735 - scallop - v*(1.02 - 0.055*(1.0 - u*u)), u*0.74*pinch)
+}
+
+/// The sail: a square of canvas, mended more than once.
+priv fn canvas(n: noise.Noise, rows: u64, cols: u64) -> Piece {
+    let p = blank()
+    // Patches: where they are, how big, how much the cloth differs.
+    let patches: Vec<(f32, f32, f32, f32, f32)> = [(-0.42, 0.34, 0.20, 0.13, 0.76), (0.38, 0.62, 0.23, 0.15, 0.62), (-0.10, 0.80, 0.15, 0.10, 0.88), (0.62, 0.22, 0.13, 0.09, 0.70)]
+    for i in 0..rows + 1 {
+        let v = i.to_f32()/rows.to_f32()
+        for j in 0..cols + 1 {
+            let u = 2.0*j.to_f32()/cols.to_f32() - 1.0
+            let e = 0.004
+            let nor = canvas_at(n, u + e, v).sub(canvas_at(n, u - e, v)).cross(canvas_at(n, u, v + e).sub(canvas_at(n, u, v - e))).unit()
+            let stain = n.fractal2(u*2.2 + 9.0, v*2.6, noise.Fractal {}).value
+            let tint = p3(0.72, 0.62, 0.46).mul(0.92 + 0.16*stain).lerp(p3(0.40, 0.30, 0.20), ui.clamp01(v*3.0 - 2.35)*0.45)
+            // Seams of three cloths sewn side by side.
+            let seam = std.f32.min(std.f32.abs(u - 0.335), std.f32.abs(u + 0.335))
+            tint = tint.mul(1.0 - 0.28*std.f32.exp(-seam*seam*9000.0))
+            let lift: f32 = 0.0
+            for q in patches {
+                let (cx, cy, w, h, shade) = q
+                let dx = std.f32.abs(u - cx)/w
+                let dy = std.f32.abs(v - cy)/h
+                let m = std.f32.max(dx, dy)
+                if m < 1.0 {
+                    tint = p3(0.62, 0.42, 0.25).mul(shade).lerp(p3(0.70, 0.60, 0.46), shade*0.45)
+                    lift = 0.0035
+                }
+                let edge = std.f32.abs(m - 0.90)
+                if m < 1.06 && edge < 0.030 && std.f32.sin((u*0.74 + v*1.02)*230.0) > -0.1 { tint = p3(0.16, 0.10, 0.07) }
+            }
+            dab(mut p, canvas_at(n, u, v).add(nor.mul(lift)), nor, u*0.5 + 0.5, v, tint)
+        }
+    }
+    stitch(mut p, 0, rows, cols)
+    p
+}
+
+priv fn plank(p0: bloodshot.V3, p1: bloodshot.V3) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_beveled_aabb(p0, p1, 0.006, 2)
+    m
+}
+
+priv fn crate_wood(n: noise.Noise, s: f32) -> bloodshot.V3 {
+    p3(0.30, 0.185, 0.095).mul(0.80 + 0.5*n.fractal2(s*13.7, 2.0, noise.Fractal {}).value + 0.12*std.f32.sin(s*9.0))
+}
+
+/// A crate of papers. It carries what's needed for now.
+priv fn crate_piece(n: noise.Noise) -> Piece {
+    let p = blank()
+    let o = bloodshot.Transform3D {}
+    let w = 0.21
+    let d = 0.155
+    for k in 0..3 {
+        let y = 0.012 + k.to_f32()*0.083
+        let s = k.to_f32()
+        take(mut p, plank(p3(-w, y, d - 0.016), p3(w, y + 0.072, d)), o, crate_wood(n, s + 1.0))
+        take(mut p, plank(p3(-w, y, -d), p3(w, y + 0.072, -d + 0.016)), o, crate_wood(n, s + 5.0))
+        take(mut p, plank(p3(-w, y, -d + 0.017), p3(-w + 0.016, y + 0.072, d - 0.017)), o, crate_wood(n, s + 9.0))
+        take(mut p, plank(p3(w - 0.016, y, -d + 0.017), p3(w, y + 0.072, d - 0.017)), o, crate_wood(n, s + 13.0))
+    }
+    for sx in [-1.0f32, 1.0f32] { for sz in [-1.0f32, 1.0f32] {
+        let x = sx*(w - 0.032)
+        let z = sz*(d + 0.007)
+        take(mut p, plank(p3(x - 0.022, 0.0, z - 0.008), p3(x + 0.022, 0.262, z + 0.008)), o, crate_wood(n, sx*3.0 + sz + 20.0).mul(0.82))
+    } }
+    take(mut p, plank(p3(-w + 0.012, 0.004, -d + 0.012), p3(w - 0.012, 0.02, d - 0.012)), o, crate_wood(n, 30.0).mul(0.5))
+    // Letters, rolled up and tied.
+    for i in 0u32..9u32 {
+        let x = -0.145 + 0.036*i.to_f32() + 0.012*(chance(i + 70u32) - 0.5)
+        let z = -0.075 + 0.15*chance(i + 80u32)
+        let lean = p3(0.35*(chance(i + 90u32) - 0.5), 1.0, 0.5*(chance(i + 100u32) - 0.5)).unit()
+        let a = p3(x, 0.03, z)
+        let b = a.add(lean.mul(0.255 + 0.075*chance(i + 110u32)))
+        let m = bloodshot.Mesh3D {}
+        m.push_tube(a, b, bloodshot.TubeOptions { r0: 0.0165, r1: 0.0165, segments: 18, cap: true })
+        take(mut p, m, o, p3(0.80, 0.70, 0.52).mul(0.80 + 0.28*chance(i + 120u32)))
+        let band = bloodshot.Mesh3D {}
+        band.push_tube(a.lerp(b, 0.80), a.lerp(b, 0.835), bloodshot.TubeOptions { r0: 0.0178, r1: 0.0178, segments: 18, cap: true })
+        take(mut p, band, o, p3(0.40, 0.035, 0.030))
+    }
+    p
+}
+
+priv fn blanket_top(n: noise.Noise, hx: f32, hz: f32, u: f32, v: f32) -> bloodshot.V3 {
+    let edge = std.f32.max(std.f32.abs(u), std.f32.abs(v))
+    let drop = std.f32.pow(edge, 9.0)
+    let quilt = std.f32.abs(std.f32.sin(u*8.5))*std.f32.abs(std.f32.sin(v*7.0 + 0.8))
+    let nest = std.f32.exp(-(u*u*2.6 + v*v*3.0))
+    p3(u*hx, 0.062*(1.0 - drop) + 0.014*std.f32.pow(quilt, 0.4) - 0.026*nest + 0.008*n.fractal2(u*3.0, v*3.0, noise.Fractal {}).value, v*hz)
+}
+
+/// A folded blanket, quilted navy with a red edge, for whoever is asleep on it.
+priv fn blanket(n: noise.Noise) -> Piece {
+    let p = blank()
+    let rows: u64 = 44
+    let cols: u64 = 60
+    let hx = 0.27
+    let hz = 0.215
+    for i in 0..rows + 1 {
+        let v = 2.0*i.to_f32()/rows.to_f32() - 1.0
+        for j in 0..cols + 1 {
+            let u = 2.0*j.to_f32()/cols.to_f32() - 1.0
+            let e = 0.01
+            let nor = blanket_top(n, hx, hz, u, v + e).sub(blanket_top(n, hx, hz, u, v - e)).cross(blanket_top(n, hx, hz, u + e, v).sub(blanket_top(n, hx, hz, u - e, v))).unit()
+            let edge = std.f32.max(std.f32.abs(u), std.f32.abs(v))
+            dab(mut p, blanket_top(n, hx, hz, u, v), nor, u, v, if edge > 0.90 { p3(0.42, 0.024, 0.030) } else { p3(0.030, 0.058, 0.165) })
+        }
+    }
+    for i in 0..rows { for j in 0..cols {
+        let a = i*(cols + 1) + j
+        p.mesh.triangle(a, a + cols + 1, a + 1)
+        p.mesh.triangle(a + 1, a + cols + 1, a + cols + 2)
+    } }
+    p
+}
+
+/// Iron and brass for the lantern. The glass and flame are their own pieces.
+priv fn lantern_frame() -> Piece {
+    let p = blank()
+    let o = bloodshot.Transform3D {}
+    let iron = p3(0.16, 0.115, 0.070)
+    take(mut p, bloodshot.Mesh3D.lathe([bloodshot.profile3d(0.0, 0.0), bloodshot.profile3d(0.060, 0.0), bloodshot.profile3d(0.064, 0.006), bloodshot.profile3d(0.062, 0.020), bloodshot.profile3d(0.050, 0.028), bloodshot.profile3d(0.018, 0.030), bloodshot.profile3d(0.013, 0.046), bloodshot.profile3d(0.0, 0.048)], 40), o, iron)
+    take(mut p, bloodshot.Mesh3D.lathe([bloodshot.profile3d(0.0, 0.146), bloodshot.profile3d(0.047, 0.146), bloodshot.profile3d(0.066, 0.150), bloodshot.profile3d(0.066, 0.156), bloodshot.profile3d(0.036, 0.182), bloodshot.profile3d(0.022, 0.188), bloodshot.profile3d(0.022, 0.204), bloodshot.profile3d(0.030, 0.208), bloodshot.profile3d(0.0, 0.222)], 40), o, iron)
+    for i in 0..4 {
+        let a = std.f32.TAU*(i.to_f32() + 0.5)/4.0
+        let m = bloodshot.Mesh3D {}
+        m.push_tube(p3(0.055*std.f32.cos(a), 0.018, 0.055*std.f32.sin(a)), p3(0.055*std.f32.cos(a), 0.152, 0.055*std.f32.sin(a)), bloodshot.TubeOptions { r0: 0.0032, r1: 0.0032, segments: 10, cap: true })
+        take(mut p, m, o, iron)
+    }
+    for y in [0.062f32, 0.112f32] { take(mut p, bloodshot.mesh_torus(0.0555, 0.0022, 40, 8), bloodshot.Transform3D.at(p3(0.0, y, 0.0)), iron) }
+    let ring = bloodshot.mesh_torus(0.020, 0.0028, 28, 8)
+    take(mut p, ring, bloodshot.Transform3D.at(p3(0.0, 0.236, 0.0)).pitch(1.5708), iron)
+    p
+}
