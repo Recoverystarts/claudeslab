@@ -220,12 +220,16 @@ function hands(el) {
 }
 
 /* ── time ── */
-let count = 0, since = 0, slow = 0, warm = 0;
+let count = 0, since = 0, slow = 0, warm = 0, easy = 0, best = 0;
+function shift(to) { pace = TIERS[(tier = to)]; water.getRenderTarget().setSize(pace.mirror, pace.mirror); water.turn = 0; resize(); since = 0; easy = 0; warm = performance.now() + 900; }
 function watchPace(now) {
   if (held) return;
-  if (!warm) warm = now + 4500; if (document.hidden || !since || now < warm) { since = now; count = 0; return; }
-  if (now - since < 1500 && count < 45) { count++; return; } const each = (now - since) / Math.max(1, count); since = now; count = 0; if (each < 27) { slow = 0; return; }
-  if (tier < TIERS.length - 1) { pace = TIERS[++tier]; water.getRenderTarget().setSize(pace.mirror, pace.mirror); water.turn = 0; resize(); since = 0; return; }
+  if (!warm) warm = now + 2500; if (document.hidden || !since || now < warm) { since = now; count = 0; return; }
+  if (now - since < 1500 && count < 45) { count++; return; } const each = (now - since) / Math.max(1, count); since = now; count = 0;
+  // Smooth for a while: try the next one up. If that turns out to be too much, it comes back down and stays.
+  if (each < 13) { slow = 0; if (++easy > 5 && tier > best) shift(tier - 1); return; }
+  easy = 0; if (each < 27) { slow = 0; return; }
+  if (tier < TIERS.length - 1) { if (now > 25000) best = tier + 1; shift(tier + 1); return; }
   if (each > 140 && ++slow > 5) { renderer.setAnimationLoop(null); root.classList.add("flat"); root.classList.remove("live"); }
 }
 addEventListener("visibilitychange", () => { since = 0; });
@@ -258,7 +262,9 @@ async function start() {
   document.querySelectorAll("#tags a").forEach((a) => { tags[a.dataset.room] = a; a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(a.dataset.room); }); a.addEventListener("pointerenter", () => hover(a.dataset.room)); a.addEventListener("focus", () => hover(a.dataset.room)); });
   resize(); addEventListener("resize", resize); hands(canvas); home(cam); home(goal);
   new IntersectionObserver((e) => { seen = e[0].isIntersecting; }, { threshold: 0.02 }).observe($("#island"));
-  ready = true; last = performance.now(); renderer.setAnimationLoop(frame); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("live")));
+  // Get everything ready behind the picture, then start moving.
+  resize(); await renderer.compileAsync(scene, camera); for (let i = 0; i < 2; i++) { frame(performance.now()); await new Promise((r) => setTimeout(r, 60)); } renderer.getContext().finish();
+  ready = true; last = performance.now(); warm = 0; since = 0; renderer.setAnimationLoop(frame); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("live")));
 }
 window.lab = { go, rooms: ROOMS, order: ORDER, get at() { return at; }, get pace() { return { tier, ...pace }; }, cam };
 start().catch((e) => { console.warn("The island is a picture today:", e); root.classList.add("flat"); });
