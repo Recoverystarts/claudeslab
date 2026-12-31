@@ -31,6 +31,7 @@ html,body{height:100%;background:var(--night);color:var(--paper);font-family:"Cr
 #sea.held{cursor:grabbing}
 .live #sea{opacity:1}.live .poster{opacity:0}
 .flat #sea{display:none}
+@media(min-width:861px){.flat .poster{transform:translateX(-9%) scale(1.18)}}
 a{color:inherit}
 header{position:fixed;z-index:2;left:max(28px,env(safe-area-inset-left));top:max(22px,env(safe-area-inset-top));max-width:15.5em;pointer-events:none}
 header a{pointer-events:auto;color:var(--dim);text-decoration:none;font-size:.86rem}

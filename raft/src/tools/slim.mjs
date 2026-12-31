@@ -13,7 +13,7 @@ import {mat4} from 'gl-matrix';
 await doc.transform(F.prune(),F.dedup());
 for(const m of root.listMeshes()) for(const p of m.listPrimitives()){ const t=p.getAttribute('TEXCOORD_0'); if(t)p.setAttribute('TEXCOORD_0',null); }
 await doc.transform(F.weld({tolerance:0.00005}));
-const keep={log:.42,beam:.4,mast:.4,yard:.45,sail:.42,rope:.62,blanket:.7,crate:.9,paddle:.8,fur:1,hide:.5,face:.6,lantern:.7,cord:1};
+const keep={log:.24,beam:.24,mast:.25,yard:.45,sail:.42,rope:.62,blanket:.7,crate:.9,paddle:.8,fur:1,hide:.5,face:.6,lantern:.7,cord:1};
 for(const n of root.listNodes()){ const m=n.getMesh(); if(!m) continue; const r=keep[n.getName()]??1; if(r<1) for(const p of m.listPrimitives()) F.simplifyPrimitive(p,{simplifier:MeshoptSimplifier,ratio:r,error:.004,lockBorder:false}); }
 await doc.transform(F.prune(),F.quantize({quantizePosition:14,quantizeNormal:8,quantizeColor:8}),F.meshopt({encoder:MeshoptEncoder,level:'high'}));
 list(); await io.write(process.argv[3],doc);

@@ -21,6 +21,9 @@ const LAMP = new THREE.Vector3(0, 1.47, 0.875);           // where the flame is,
 const MAX = 5;                                            // lights that can be up at once
 
 let renderer, scene, camera, raft, water, stars, lampLight, lampGlow, flame, ready = false;
+// How hard to work. It starts where the machine probably is and eases off until it moves smoothly.
+const TIERS = [{ r: 1.75, mirror: 1024, every: 1 }, { r: 1.25, mirror: 768, every: 1 }, { r: 1, mirror: 512, every: 2 }, { r: 0.8, mirror: 384, every: 2 }, { r: 0.62, mirror: 256, every: 3 }];
+let tier = coarse ? 1 : 0, pace = TIERS[tier];
 const lights = [];                                        // { mesh, glow, at, up, want, bright }
 const view = { az: 0.452, el: 0.150, r: 5.2, taz: 0.452, tel: 0.150, tr: 5.2, idle: 0 };
 let talk = 0, burn = 1, clock = 0, last = 0;
@@ -46,7 +49,7 @@ function makeWater() {
   const n = coarse ? 130 : 190, g = new THREE.PlaneGeometry(2, 2, n, n), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = p.getY(i); p.setXY(i, u * 4.6 + 40 * u ** 5, v * 4.6 + 40 * v ** 5); }
   g.computeBoundingSphere();
-  const size = coarse ? 512 : 1024;
+  const size = pace.mirror;
   const w = new Reflector(g, {
     textureWidth: size, textureHeight: size, clipBias: 0.02, multisample: 0,
     shader: {
@@ -90,6 +93,7 @@ function makeWater() {
     },
   });
   w.rotation.x = -Math.PI / 2; w.frustumCulled = false;
+  const mirror = w.onBeforeRender; let turnOf = 0; w.onBeforeRender = (...a) => { if (turnOf++ % pace.every === 0) mirror.apply(w, a); };
   return w;
 }
 
@@ -130,7 +134,9 @@ async function buildScene(pages) {
   renderer = new THREE.WebGLRenderer({ canvas: $("#sea"), antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
+  const gl = renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info"), card = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "";
+  if (/Intel(?!.*Arc)|SwiftShader|llvmpipe|Basic Render/i.test(card)) pace = TIERS[(tier = 2)];
+  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200); camera.layers.enable(1);
   scene.add(makeSky(), (stars = makeStars(pages)), new THREE.HemisphereLight(0x2b4a86, 0x03060c, 0.5));
   const moon = new THREE.DirectionalLight(0x5f86d8, 0.24); moon.position.set(-4.5, 7, -5.5); scene.add(moon);
   water = makeWater(); scene.add(water);
@@ -145,6 +151,7 @@ async function buildScene(pages) {
     if (name === "fur") m.color.setScalar(0.62);
     o.castShadow = !/lantern|cord|hide|face/.test(name); o.receiveShadow = !/lantern|cord|sail|fur/.test(name);
     if (name === "sail") sailLight(m);
+    if (name === "fur") o.layers.set(1);                  // seen by the eye, left out of the reflection
   });
   raft.add(gltf.scene);
   lampLight = new THREE.PointLight(new THREE.Color(1, 0.45, 0.117), 12, 0, 2); lampLight.position.copy(LAMP); lampLight.castShadow = true;
@@ -158,7 +165,9 @@ async function buildScene(pages) {
     const g = glow(0.62, new THREE.Color(1, 0.40, 0.09), 0.8); mesh.visible = g.visible = false; scene.add(mesh, g);
     lights.push({ mesh, glow: g, x: 0, z: 0, up: 0, want: 0, bright: 0, id: null });
   }
-  resize(); addEventListener("resize", resize); small.addEventListener("change", resize);
+  // The lantern hangs on the raft, so its shadows never change. They are drawn once, with the raft level, and carried along.
+  resize(); camera.position.set(0, 1, 5); camera.lookAt(0, 0.7, 0); lampLight.shadow.needsUpdate = true; renderer.render(scene, camera); lampLight.shadow.autoUpdate = false;
+  addEventListener("resize", resize); small.addEventListener("change", resize);
   steer($("#sea"));
   ready = true; last = performance.now(); renderer.setAnimationLoop(frame);
   requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add("live")));
@@ -173,7 +182,7 @@ function sailLight(m) {
 }
 
 function resize() {
-  const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio || 1, coarse ? 1.6 : 1.75);
+  const w = innerWidth, h = innerHeight, r = Math.min(devicePixelRatio || 1, pace.r);
   renderer.setPixelRatio(r); renderer.setSize(w, h, false);
   const tall = small.matches; camera.aspect = w / h; camera.fov = tall ? 40 : 34;
   // Leave the raft room above the words on a phone, and beside them on a desk.
@@ -195,12 +204,24 @@ function steer(el) {
 }
 view.r = view.tr = 1; view.base = 5.2;
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+const lampAway = new THREE.Matrix4().makeTranslation(-LAMP.x, -LAMP.y, -LAMP.z), level = new THREE.Matrix4();
+let count = 0, since = 0, slow = 0;
+function watchPace(now) {
+  if (document.hidden || !since) { since = now; count = 0; return; }
+  if (now - since < 1500 && count < 45) { count++; return; }
+  const each = (now - since) / Math.max(1, count); since = now; count = 0;
+  if (each < 27) { slow = 0; return; }
+  if (tier < TIERS.length - 1) { pace = TIERS[++tier]; water.getRenderTarget().setSize(pace.mirror, pace.mirror); resize(); since = 0; return; }
+  if (each > 125 && ++slow > 5) { renderer.setAnimationLoop(null); document.documentElement.classList.add("flat"); }   // too much for this machine: the picture instead, and the words still come
+}
+addEventListener("visibilitychange", () => { since = 0; });
 function frame(now) {
+  watchPace(now);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += still ? dt * 0.12 : dt; view.idle += dt;
   const t = clock;
   const s = (x, z) => swell(x, z, t), y = 0.25 * (s(1.1, 0) + s(-1.1, 0) + s(0, 0.8) + s(0, -0.8));
   raft.position.y = y * 1.05 + 0.035; raft.rotation.set((-(s(0, 0.8) - s(0, -0.8)) / 1.6) * 1.25, 0, ((s(1.1, 0) - s(-1.1, 0)) / 2.2) * 1.25);
+  raft.updateMatrixWorld(); lampLight.shadow.matrix.multiplyMatrices(lampAway, level.copy(raft.matrixWorld).invert());
   talk = Math.max(0, talk - dt * 0.55);
   const want = 1 + 0.75 * Math.min(1, talk); burn += (want - burn) * Math.min(1, dt * 5);
   const f = burn * (1 + (still ? 0 : 0.07 * Math.sin(t * 2.6) + 0.05 * Math.sin(t * 6.8 + 1) + 0.035 * Math.sin(t * 15.2 + 2)));
@@ -292,4 +313,4 @@ const get = (u, as) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + " "
   await meaning; document.documentElement.classList.add("ready");
   if (first) { field.value = first; say(first); }
 })().catch((e) => { console.error(e); $("#quiet").textContent = "The lab\u2019s memory didn\u2019t load. Reloading the page usually brings it back."; });
-window.raftView = view;
+window.raftView = view; Object.defineProperty(window, "raftPace", { get: () => ({ tier, ...pace }) });
