@@ -1,0 +1,302 @@
+/// The raft. Something never finished that still floats, with its lantern lit.
+/// Drawn flat on December 17, given a shape on the 21st, drawn again on the 28th, and built here, log by log.
+namespace bloodshot.the_raft
+
+priv const LENGTH_MS: u64 = 12000
+@inline priv fn smooth(a: f32, b: f32, x: f32) -> f32 { let t = ui.clamp01((x - a)/(b - a)); t*t*t*(t*(t*6.0 - 15.0) + 10.0) }
+
+priv struct Prop { mesh: bloodshot.MeshId, at: bloodshot.Transform3D, rough: f32, name: str }
+priv struct Craft {
+    parts: Vec<Prop>
+    flame: bloodshot.MeshId
+    pane: bloodshot.MeshId
+    glow: bloodshot.MeshId
+    panel: bloodshot.MeshId
+    stars: bloodshot.MeshId
+    guide: bloodshot.MeshId
+    sea: bloodshot.DynamicMesh3D
+}
+
+/// The sea at a place and a time. Every wave comes home after twelve seconds, so the film can go round.
+priv fn swell(x: f32, z: f32, t: f32) -> f32 {
+    let w = std.f32.TAU/12.0
+    let h = 0.052*std.f32.sin(0.62*x + 0.35*z - 3.0*w*t)
+    h += 0.034*std.f32.sin(-0.48*x + 1.05*z - 4.0*w*t + 1.3)
+    h += 0.018*std.f32.sin(1.90*x + 1.15*z - 6.0*w*t + 0.4)
+    h += 0.011*std.f32.sin(-2.6*x + 2.2*z - 8.0*w*t + 2.1)
+    h
+}
+priv fn ripple(n: noise.Noise, x: f32, z: f32, t: f32) -> f32 {
+    let w = std.f32.TAU/12.0
+    let c = 1.4*std.f32.cos(w*t)
+    let s = 1.4*std.f32.sin(w*t)
+    0.026*n.fractal4(x*1.7, z*2.3, c, s, noise.Fractal {}).value + 0.0125*n.fractal4(x*5.5 + 7.0, z*7.5, c*1.6, s*1.6, noise.Fractal {}).value
+}
+/// How the water holds the raft up.
+priv fn afloat(t: f32) -> bloodshot.Transform3D {
+    let y = 0.25*(swell(1.1, 0.0, t) + swell(-1.1, 0.0, t) + swell(0.0, 0.8, t) + swell(0.0, -0.8, t))
+    let nose = (swell(1.1, 0.0, t) - swell(-1.1, 0.0, t))/2.2
+    let roll = (swell(0.0, 0.8, t) - swell(0.0, -0.8, t))/1.6
+    bloodshot.Transform3D.at(p3(0.0, y*1.05 + 0.035, 0.0)).rotated_about(p3(0.0, 0.0, 1.0), nose*1.25).rotated_about(p3(1.0, 0.0, 0.0), -roll*1.25)
+}
+
+priv const SEA_X: u64 = 420
+priv const SEA_Z: u64 = 420
+priv fn sea_xy(i: u64, j: u64) -> (f32, f32) {
+    // Fine near the raft, coarse toward the horizon.
+    let u = 2.0*i.to_f32()/SEA_X.to_f32() - 1.0
+    let v = 2.0*j.to_f32()/SEA_Z.to_f32() - 1.0
+    (u*4.2 + 36.0*u*u*u*u*u, v*4.2 - 0.6 + 34.0*v*v*v*v*v)
+}
+priv fn sea_at(n: noise.Noise, x: f32, z: f32, t: f32, calm: f32) -> f32 { swell(x, z, t) + ripple(n, x, z, t)*calm }
+priv fn sea_pose(n: noise.Noise, t: f32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    for j in 0..SEA_Z + 1 { for i in 0..SEA_X + 1 {
+        let (x, z) = sea_xy(i, j)
+        let far = std.f32.sqrt(x*x + z*z)
+        let calm = 1.0/(1.0 + 0.0040*far*far)
+        let e = 0.012 + 0.010*far*0.2
+        let nor = p3((sea_at(n, x - e, z, t, calm) - sea_at(n, x + e, z, t, calm))/(2.0*e), 1.0, (sea_at(n, x, z - e, t, calm) - sea_at(n, x, z + e, t, calm))/(2.0*e)).unit()
+        m.positions.push(p3(x, sea_at(n, x, z, t, calm), z))
+        m.normals.push(nor)
+        m.uvs.push(bloodshot.UV3D { u: 0.0, v: 0.0 })
+    } }
+    m
+}
+
+priv fn build(mut g: bloodshot.Geometry3D, fur_share: f32) -> Craft fails { bloodshot.Error } {
+    let n = noise.Noise { seed: 29 }
+    let parts: Vec<Prop> = []
+    let o = bloodshot.Transform3D {}
+    // Seven logs. No two the same length, because no two came from the same day.
+    let long: Vec<f32> = [2.42, 2.66, 2.50, 2.78, 2.56, 2.70, 2.38]
+    let fat: Vec<f32> = [0.128, 0.142, 0.133, 0.147, 0.137, 0.143, 0.130]
+    let slide: Vec<f32> = [0.05, -0.06, 0.03, 0.0, -0.05, 0.06, -0.02]
+    let zs: Vec<f32> = []
+    let z: f32 = -0.832
+    let deck: f32 = 0.0
+    for i in 0..7 {
+        z += fat[i]
+        zs.push(z)
+        let piece = log_piece(n, 1.0 + i.to_f32()*1.37, long[i], fat[i], 260, 84)
+        parts.push(Prop { mesh: g.painted_mesh(move piece.mesh, piece.paint.view_of())?, at: bloodshot.Transform3D.at(p3(slide[i], 0.0, z)), rough: 0.78, name: "log" })
+        z += fat[i] + 0.004
+        deck = std.f32.max(deck, fat[i])
+    }
+    // Two beams across, lashed at every log.
+    let ropes = blank()
+    for b in [(-0.90f32, 0.055f32, 11.0f32), (0.92f32, 0.052f32, 14.0f32)] {
+        let (bx, br, seed) = b
+        let beam = log_piece(n, seed, 2.06, br, 200, 44)
+        parts.push(Prop { mesh: g.painted_mesh(move beam.mesh, beam.paint.view_of())?, at: bloodshot.Transform3D { origin: p3(bx, deck + br*0.86, 0.0), x: p3(0.0, 0.0, 1.0), y: p3(0.0, 1.0, 0.0), z: p3(-1.0, 0.0, 0.0) }, rough: 0.78, name: "beam" })
+        for i in 0..7 { lash(mut ropes, bx, zs[i], deck + br*0.86, br, fat[i], seed + i.to_f32()) }
+    }
+    // Mast, and a yard for the sail.
+    let mast = log_piece(n, 21.0, 2.02, 0.043, 200, 40)
+    parts.push(Prop { mesh: g.painted_mesh(move mast.mesh, mast.paint.view_of())?, at: bloodshot.Transform3D { origin: p3(-0.06, deck + 0.98, 0.0), x: p3(0.0, 1.0, 0.0), y: p3(-1.0, 0.0, 0.0), z: p3(0.0, 0.0, 1.0) }, rough: 0.7, name: "mast" })
+    let yard = log_piece(n, 25.0, 1.86, 0.026, 70, 20)
+    let rig_y = 1.765
+    parts.push(Prop { mesh: g.painted_mesh(move yard.mesh, yard.paint.view_of())?, at: bloodshot.Transform3D { origin: p3(0.0, rig_y, 0.0), x: p3(0.0, 0.0, 1.0), y: p3(0.0, 1.0, 0.0), z: p3(-1.0, 0.0, 0.0) }, rough: 0.7, name: "yard" })
+    let hemp = p3(0.46, 0.33, 0.185)
+    // Yard to mast, the hoops along the head of the sail, and the lines that hold it all.
+    for k in 0..4 {
+        let path: Vec<bloodshot.V3> = []
+        let y0 = rig_y - 0.028 + 0.019*k.to_f32()
+        for i in 0..25 { let a = std.f32.TAU*i.to_f32()/24.0; path.push(p3(-0.03 + 0.066*std.f32.cos(a), y0 + 0.010*std.f32.sin(a), 0.056*std.f32.sin(a))) }
+        lay_rope(mut ropes, path, 0.0095, 8, 110.0, hemp)
+    }
+    for k in 0..13 {
+        let zc = -0.72 + 0.12*k.to_f32()
+        let path: Vec<bloodshot.V3> = []
+        for i in 0..17 { let a = std.f32.TAU*i.to_f32()/16.0; path.push(p3(0.034*std.f32.cos(a) + 0.004, rig_y - 0.010 + 0.040*std.f32.sin(a), zc + 0.008*std.f32.sin(a))) }
+        lay_rope(mut ropes, path, 0.0055, 7, 160.0, hemp)
+    }
+    let foot = 1.735 - 1.02
+    let lines: Vec<(bloodshot.V3, bloodshot.V3, f32)> = [
+        (p3(-0.06, 2.06, 0.0), p3(-1.12, deck + 0.02, 0.52), 0.05), (p3(-0.06, 2.06, 0.0), p3(-1.12, deck + 0.02, -0.52), 0.05)
+        (p3(-0.06, 2.06, 0.0), p3(1.16, deck + 0.02, 0.0), 0.06)
+        (p3(0.05, foot, 0.70), p3(0.90, deck + 0.10, 0.74), 0.05), (p3(0.05, foot, -0.70), p3(0.90, deck + 0.10, -0.74), 0.05)
+    ]
+    for l in lines {
+        let (a, b, sag) = l
+        let path: Vec<bloodshot.V3> = []
+        for i in 0..41 { let f = i.to_f32()/40.0; path.push(a.lerp(b, f).add(p3(0.0, -sag*4.0*f*(1.0 - f), 0.0))) }
+        lay_rope(mut ropes, path, 0.0068, 7, 150.0, hemp.mul(0.92))
+    }
+    // A coil of spare line.
+    let coil: Vec<bloodshot.V3> = []
+    for i in 0..230 {
+        let f = i.to_f32()/229.0
+        let a = f*std.f32.TAU*6.2
+        let layer = std.f32.floor(f*2.0001)
+        let r = 0.088 + 0.062*std.f32.abs(1.0 - 2.0*std.f32.abs(f*2.0 - layer - 0.5)) - 0.012*layer
+        coil.push(p3(0.60 + r*std.f32.cos(a), deck + 0.018 + 0.030*layer + 0.006*std.f32.sin(a*3.0), -0.44 + r*std.f32.sin(a)))
+    }
+    lay_rope(mut ropes, coil, 0.0155, 9, 80.0, hemp)
+    parts.push(Prop { mesh: g.painted_mesh(move ropes.mesh, ropes.paint.view_of())?, at: o, rough: 0.9, name: "rope" })
+    let sail = canvas(n, 110, 130)
+    parts.push(Prop { mesh: g.painted_mesh(move sail.mesh, sail.paint.view_of())?, at: o, rough: 0.85, name: "sail" })
+    let crate_ = crate_piece(n)
+    parts.push(Prop { mesh: g.painted_mesh(move crate_.mesh, crate_.paint.view_of())?, at: bloodshot.Transform3D.at(p3(-0.62, deck - 0.004, -0.40)).yaw(0.22), rough: 0.72, name: "crate" })
+    // A paddle, laid down for now.
+    let paddle = blank()
+    let shaft = bloodshot.Mesh3D {}
+    shaft.push_tube(p3(-0.62, 0.0, 0.0), p3(0.42, 0.0, 0.0), bloodshot.TubeOptions { r0: 0.016, r1: 0.017, segments: 16, cap: true })
+    take(mut paddle, shaft, o, p3(0.36, 0.215, 0.105))
+    let blade = bloodshot.Mesh3D {}
+    blade.sweep([bloodshot.section3d(p3(0.36, 0.0, 0.0), 0.017, 0.015), bloodshot.section3d(p3(0.47, 0.0, 0.0), 0.050, 0.013), bloodshot.section3d(p3(0.60, 0.0, 0.0), 0.074, 0.011), bloodshot.section3d(p3(0.72, 0.0, 0.0), 0.076, 0.009), bloodshot.section3d(p3(0.785, 0.0, 0.0), 0.044, 0.006)], p3(0.0, 0.0, 1.0), 22, 8)
+    take(mut paddle, blade, o, p3(0.40, 0.24, 0.115))
+    parts.push(Prop { mesh: g.painted_mesh(move paddle.mesh, paddle.paint.view_of())?, at: bloodshot.Transform3D.at(p3(0.34, deck + 0.018, 0.63)).yaw(-0.10), rough: 0.5, name: "paddle" })
+    // Somebody small, asleep where it's warm.
+    let bed = p3(-0.40, deck - 0.006, 0.36)
+    let quilt = blanket(n)
+    parts.push(Prop { mesh: g.painted_mesh(move quilt.mesh, quilt.paint.view_of())?, at: bloodshot.Transform3D.at(bed).yaw(-0.16), rough: 0.6, name: "blanket" })
+    let hairs = coat(fur_share)
+    let bones = skeleton(curl())
+    let fur = bloodshot.Mesh3D {}
+    let paint: Vec<bloodshot.Paint3D> = []
+    if fur_share < 1.0 { for i in 0..hairs.len() { hairs[i] = Hair { thick: hairs[i].thick*std.f32.min(2.6, 1.0/std.f32.sqrt(fur_share)), ..hairs[i] } } }
+    comb(hairs, bones, 0.0, mut fur, mut paint)
+    weave(hairs.len(), mut fur)
+    let nest = bloodshot.Transform3D.at(bed.add(p3(0.0, 0.050, -0.02))).yaw(0.35).scaled(1.12, 1.12, 1.12)
+    parts.push(Prop { mesh: g.painted_mesh(move fur, paint.view_of())?, at: nest, rough: 0.75, name: "fur" })
+    let skin = bloodshot.Mesh3D {}
+    hide(bones, mut skin)
+    hide_weave(mut skin)
+    let hide_paint = Vec.filled<bloodshot.Paint3D>(skin.positions.len(), bloodshot.Paint3D { tint: p3(0.15, 0.052, 0.020), source: p3(0.0, 0.0, 0.0) })
+    // Nose and closed eyes, straight onto the skin's mesh.
+    let nose = bones.rings[RINGS + 25]
+    let bead = bloodshot.Mesh3D.sphere(1.0, 1)
+    let extras = blank()
+    take(mut extras, bead, bloodshot.Transform3D.at(nose.at.add(nose.along.mul(0.004))).scaled(0.0075, 0.0065, 0.0085), p3(0.012, 0.008, 0.008))
+    let ci = (0.60*(RINGS - 1).to_f32()).to_u64()
+    let cheek = bones.rings[RINGS + ci]
+    let girth = bones.girth[RINGS + ci]
+    for s in [-1.0f32, 1.0f32] {
+        let out = cheek.side.mul(s*0.76).add(cheek.up.mul(0.65)).unit()
+        let across0 = cheek.side.add(cheek.along.mul(-0.35*s))
+        let across = across0.sub(out.mul(across0.dot(out))).unit()
+        let lid = bloodshot.Mesh3D {}
+        lid.sweep([bloodshot.section3d(p3(-0.0115, 0.0, 0.0), 0.0010, 0.0010), bloodshot.section3d(p3(-0.004, -0.0032, 0.0016), 0.0017, 0.0015), bloodshot.section3d(p3(0.004, -0.0032, 0.0016), 0.0017, 0.0015), bloodshot.section3d(p3(0.0115, 0.0, 0.0), 0.0010, 0.0010)], p3(0.0, 0.0, 1.0), 10, 6)
+        take(mut extras, lid, bloodshot.Transform3D { origin: cheek.at.add(out.mul(girth.wide*0.965 + 0.0045)), x: across, y: out.cross(across).unit(), z: out }.scaled(1.25, 1.35, 1.35), p3(0.012, 0.006, 0.005))
+    }
+    parts.push(Prop { mesh: g.painted_mesh(move skin, hide_paint.view_of())?, at: nest, rough: 0.9, name: "hide" })
+    parts.push(Prop { mesh: g.painted_mesh(move extras.mesh, extras.paint.view_of())?, at: nest, rough: 0.35, name: "face" })
+
+    // The lantern, off the end of the yard, on a short line.
+    let hang = lamp_home()
+    let iron = lantern_frame()
+    parts.push(Prop { mesh: g.painted_mesh(move iron.mesh, iron.paint.view_of())?, at: hang, rough: 0.38, name: "lantern" })
+    let cord = blank()
+    lay_rope(mut cord, [hang.origin.add(p3(0.0, 0.256, 0.0)), hang.origin.add(p3(0.0, 0.30, 0.0)), hang.origin.add(p3(0.0, 0.345, 0.0))], 0.006, 7, 150.0, hemp)
+    let knot: Vec<bloodshot.V3> = []
+    for i in 0..17 { let a = std.f32.TAU*i.to_f32()/16.0; knot.push(p3(0.033*std.f32.cos(a), rig_y + 0.033*std.f32.sin(a), hang.origin.z + 0.004*a)) }
+    lay_rope(mut cord, knot, 0.006, 7, 150.0, hemp)
+    parts.push(Prop { mesh: g.painted_mesh(move cord.mesh, cord.paint.view_of())?, at: o, rough: 0.9, name: "cord" })
+    let pane = bloodshot.Mesh3D.lathe([bloodshot.profile3d(0.041, 0.034), bloodshot.profile3d(0.049, 0.070), bloodshot.profile3d(0.049, 0.108), bloodshot.profile3d(0.043, 0.143)], 40)
+    let flame = bloodshot.Mesh3D.lathe([bloodshot.profile3d(0.0, 0.050), bloodshot.profile3d(0.0085, 0.056), bloodshot.profile3d(0.0135, 0.068), bloodshot.profile3d(0.0115, 0.084), bloodshot.profile3d(0.0055, 0.102), bloodshot.profile3d(0.0, 0.118)], 20)
+
+    let stars = bloodshot.Mesh3D {}
+    for i in 0u32..1300u32 {
+        let a = std.f32.TAU*chance(i*5u32 + 7000u32)
+        let h = 0.015 + 0.985*std.f32.pow(chance(i*5u32 + 7001u32), 1.35)
+        let r = std.f32.sqrt(std.f32.max(0.0, 1.0 - h*h))
+        let s = 0.026 + 0.070*std.f32.pow(chance(i*5u32 + 7002u32), 7.0)
+        stars.push_mesh(bloodshot.Mesh3D.octahedron(s), bloodshot.Transform3D.at(p3(r*std.f32.cos(a), h, r*std.f32.sin(a)).mul(78.0)))
+    }
+    let sea = sea_pose(n, 0.0)
+    for j in 0..SEA_Z { for i in 0..SEA_X {
+        let a = j*(SEA_X + 1) + i
+        sea.triangle(a, a + SEA_X + 1, a + 1)
+        sea.triangle(a + 1, a + SEA_X + 1, a + SEA_X + 2)
+    } }
+    Craft {
+        parts: move parts, flame: g.add(flame), pane: g.add(pane), glow: g.add(bloodshot.Mesh3D.sphere(1.0, 1)), panel: g.add(bloodshot.Mesh3D.panel())
+        stars: g.add(stars), guide: g.add(bloodshot.Mesh3D.octahedron(1.0)), sea: g.add_dynamic_mesh(move sea, false)?
+    }
+}
+priv fn lamp_home() -> bloodshot.Transform3D { bloodshot.Transform3D.at(p3(0.0, 1.765 - 0.375, 0.875)) }
+
+/// Small lights that come up out of the water when they're wanted, and go back.
+priv fn risen(i: u32, t: f32) -> (bloodshot.V3, f32) {
+    let a = 0.5 + 5.3*chance(i + 300u32)
+    let r = 1.9 + 3.6*chance(i + 310u32)
+    let when = 1.2 + 5.6*chance(i + 320u32)
+    let up = smooth(when, when + 1.5, t)*(1.0 - smooth(when + 3.4, when + 5.0, t))
+    let x = r*std.f32.cos(a)
+    let z = r*std.f32.sin(a)*0.9 - 0.4
+    (p3(x, swell(x, z, t) - 0.20 + 0.27*up, z), up)
+}
+
+impl bloodshot.Painter for Craft {
+    fn draw(c: Craft, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("raft", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
+        let t = bloodshot.secs(sample.t_ns)
+        let w = std.f32.TAU/12.0
+        let n = noise.Noise { seed: 29 }
+        let tall = stage.canvas.h > stage.canvas.w
+        let sway = std.f32.sin(w*t)
+        let eye = if tall { p3(2.35 + 0.22*sway, 1.55 + 0.05*std.f32.cos(w*t), 5.6) } else { p3(2.30 + 0.25*sway, 1.38 + 0.05*std.f32.cos(w*t), 4.75) }
+        let aim = if tall { p3(0.0, 0.72, 0.0) } else { p3(-0.12, 0.62, 0.0) }
+        let lamp_at = afloat(t).point(lamp_home().origin.add(p3(0.0, 0.08, 0.0)))
+        let lens = bloodshot.Camera3D { eye, target: aim, fov_y_deg: if tall { 40.0 } else { 34.0 }, focus_distance: eye.sub(p3(-0.1, 0.5, 0.45)).length(), lens_radius: 0.014 }
+        let talk = 0.86 + 0.07*std.f32.sin(5.0*w*t) + 0.05*std.f32.sin(13.0*w*t + 1.0) + 0.03*std.f32.sin(29.0*w*t + 2.0)
+        stage.scene3d.begin(lens, bloodshot.Trace3D {
+            spp: 24u32, bounces: 4u32, denoise_passes: 0u32
+            environment: p3(0.0075, 0.0140, 0.0300), zenith: p3(0.0010, 0.0035, 0.0120), dome_power: 0.8
+            exposure: 1.35, firefly_limit: 6.0
+        })
+        // Starlight, barely.
+        stage.scene3d.directional(c.panel, p3(0.45, -0.70, 0.55), 3.0, p3(0.050, 0.085, 0.165))
+        stage.scene3d.point_light(c.panel, bloodshot.PointLight3D { position: lamp_at, intensity: p3(3.6, 1.62, 0.42).mul(talk), softening2: 0.004, radius: 0.022, ignore: 3u8 })
+        let sea = sea_pose(n, t)
+        stage.scene3d.dynamic_instance(c.sea, Posed { mesh: move sea }, sample.t_ns, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: p3(0.0025, 0.0075, 0.0110), roughness: 0.075, base_ior: 1.333 })
+        let float = afloat(t)
+        for i in 0..c.parts.len() {
+            let q = c.parts[i]
+            let warm = if q.name == "sail" { 0.42f32 } else { 0.0f32 }
+            let lamp = q.name == "lantern"
+            stage.scene3d.instance(q.mesh, float.compose(q.at), bloodshot.Material3D {
+                albedo: p3(1.0, 1.0, 1.0), roughness: q.rough, metallic: if lamp { 0.85 } else { 0.0 }, diffuse_transmission: warm, shadow_group: if lamp { 3u8 } else { 0u8 }
+            })
+            stage.scene3d.set_instance_name(q.name)
+        }
+        stage.scene3d.instance(c.flame, float.compose(lamp_home()), bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(46.0, 21.0, 5.0).mul(talk), shadow_group: 3u8 })
+        for i in 0u32..11u32 {
+            let (at, up) = risen(i, t)
+            if up > 0.02 {
+                stage.scene3d.instance(c.glow, bloodshot.Transform3D.at(at).scaled(0.040, 0.046, 0.040), bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(5.2, 2.5, 0.72).mul(up), shadow_group: 4u8 })
+                stage.scene3d.point_light(c.panel, bloodshot.PointLight3D { position: at.add(p3(0.0, 0.02, 0.0)), intensity: p3(0.085, 0.040, 0.012).mul(up), softening2: 0.004, radius: 0.04, ignore: 4u8 })
+            }
+        }
+        stage.scene3d.instance(c.stars, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(1.5, 1.7, 2.3) })
+// Something to steer by. Low enough to be in the picture, wherever the picture is.
+        let ahead = aim.sub(eye).unit()
+        let right = p3(-ahead.z, 0.0, ahead.x).unit()
+        let guide = if tall { eye.add(ahead.add(right.mul(0.115)).add(p3(0.0, 0.40, 0.0)).unit().mul(76.0)) } else { eye.add(ahead.add(right.mul(0.27)).add(p3(0.0, 0.245, 0.0)).unit().mul(76.0)) }
+        stage.scene3d.instance(c.guide, bloodshot.Transform3D.at(guide).scaled(0.26, 0.26, 0.26), bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(60.0, 62.0, 68.0) })
+    }
+}
+
+priv fn film(fur_share: f32) -> bloodshot.Scene<Craft> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let craft = build(mut g, fur_share)?
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Afloat")
+    seq.seek(bloodshot.ms(LENGTH_MS))
+    bloodshot.Scene<Craft> {
+        title: "The raft", duration_ns: bloodshot.ms(LENGTH_MS), rig: move craft, geometry: move g, audio: []
+        spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(30u32), scale: .OneX, ..bloodshot.CanvasSpec.hd1080p60() }.with_size_px(bloodshot.EvenPx(960u32), bloodshot.EvenPx(540u32))
+        tl: seq.compile_timeline()?
+    }
+}
+
+priv fn knobs(mut p: bloodshot.FilmParams) -> Result<f32, bloodshot.Error> {
+    try { .Ok(p.float(bloodshot.FloatParam { name: "fur", domain: .Look, initial: 1.0, min: 0.02, max: 1.0, help: "How much of the coat to grow" })?.to_f32()) } catch { e => .Err(e) }
+}
+priv fn made(fur_share: f32) -> Result<bloodshot.Scene<Craft>, bloodshot.Error> {
+    try { .Ok(film(fur_share)?) } catch { e => .Err(e) }
+}
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } { bloodshot.run_parametric_cli(std.os.args(), knobs, made) }
+}
