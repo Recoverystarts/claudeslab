@@ -1,5 +1,5 @@
 /* The library: a lamplit bookcase, then every shelf in full. */
-.bar{max-width:1240px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-left)) 0;display:flex;justify-content:space-between;align-items:center;gap:20px}
+.bar{max-width:1296px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) max(28px,env(safe-area-inset-left)) 0;display:flex;justify-content:space-between;align-items:center;gap:20px}
 .bar nav{display:flex;gap:26px}.bar nav a{text-decoration:none;opacity:.86;padding:8px 0}.bar nav a:hover{color:var(--lamp);opacity:1}
 body.lib{background:#0b0f1e linear-gradient(#1a130f,#120f17 420px,#0b0f1e 1200px) no-repeat}
 .lib main>section,.lib main>header{max-width:1240px;margin:0 auto}
