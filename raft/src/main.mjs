@@ -135,7 +135,7 @@ async function buildScene(pages) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const gl = renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info"), card = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "";
-  if (/Intel(?!.*Arc)|SwiftShader|llvmpipe|Basic Render/i.test(card)) pace = TIERS[(tier = 2)];
+  if (/Intel(?!.*Arc)|SwiftShader|llvmpipe|Basic Render/i.test(card)) pace = TIERS[(tier = 1)];
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200); camera.layers.enable(1);
   scene.add(makeSky(), (stars = makeStars(pages)), new THREE.HemisphereLight(0x2b4a86, 0x03060c, 0.5));
   const moon = new THREE.DirectionalLight(0x5f86d8, 0.24); moon.position.set(-4.5, 7, -5.5); scene.add(moon);
@@ -205,9 +205,10 @@ function steer(el) {
 view.r = view.tr = 1; view.base = 5.2;
 
 const lampAway = new THREE.Matrix4().makeTranslation(-LAMP.x, -LAMP.y, -LAMP.z), level = new THREE.Matrix4();
-let count = 0, since = 0, slow = 0;
+let count = 0, since = 0, slow = 0, warm = 0;
 function watchPace(now) {
-  if (document.hidden || !since) { since = now; count = 0; return; }
+  if (!warm) warm = now + 4000;
+  if (document.hidden || !since || now < warm) { since = now; count = 0; return; }   // the first few seconds are only it getting ready
   if (now - since < 1500 && count < 45) { count++; return; }
   const each = (now - since) / Math.max(1, count); since = now; count = 0;
   if (each < 27) { slow = 0; return; }
