@@ -208,6 +208,8 @@ const lampAway = new THREE.Matrix4().makeTranslation(-LAMP.x, -LAMP.y, -LAMP.z),
 let count = 0, since = 0, slow = 0, warm = 0;
 function watchPace(now) {
   if (!warm) warm = now + 4000;
+  const gap = now - (watchPace.last || now); watchPace.last = now;
+  if (gap > 850) { since = 0; count = 0; return; }   // the browser is holding a covered window back to about one picture a second; that isn't a slow computer
   if (document.hidden || !since || now < warm) { since = now; count = 0; return; }   // the first few seconds are only it getting ready
   if (now - since < 1500 && count < 45) { count++; return; }
   const each = (now - since) / Math.max(1, count); since = now; count = 0;

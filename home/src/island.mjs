@@ -224,6 +224,8 @@ let count = 0, since = 0, slow = 0, warm = 0, easy = 0, best = 0;
 function shift(to) { pace = TIERS[(tier = to)]; water.getRenderTarget().setSize(pace.mirror, pace.mirror); water.turn = 0; resize(); since = 0; easy = 0; warm = performance.now() + 900; }
 function watchPace(now) {
   if (held) return;
+  const gap = now - (watchPace.last || now); watchPace.last = now;
+  if (gap > 850) { since = 0; count = 0; return; } // the browser is holding a covered window back to about one picture a second; that isn't a slow computer
   if (!warm) warm = now + 2500; if (document.hidden || !since || now < warm) { since = now; count = 0; return; }
   if (now - since < 1500 && count < 45) { count++; return; } const each = (now - since) / Math.max(1, count); since = now; count = 0;
   // Smooth for a while: try the next one up. If that turns out to be too much, it comes back down and stays.
