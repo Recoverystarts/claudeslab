@@ -4,7 +4,7 @@
 // Everything outside the markers passes through byte-identical. Pattern mirrors
 // scripts/build-papers-index.mjs: edit the DATA, never the output.
 // Usage: node scripts/build-home-index.mjs [dataPath] [htmlPath] [repoRoot]
-//   defaults: data/home-cards.json -> index.html, repoRoot .
+//   defaults: data/home-cards.json -> library/index.html (it was index.html until 2026-12-31), repoRoot .
 //
 // It refuses to build if:
 //   - a marker pair is missing, duplicated, or out of order
@@ -94,7 +94,9 @@ function outsideMarkers(html, keys) {
 
 function main() {
   const dataPath = process.argv[2] || 'data/home-cards.json';
-  const htmlPath = process.argv[3] || 'index.html';
+  // Since 2026-12-31 the card shelves live in the library, and the front page is the island. Cloudflare's build command still
+  // says index.html, so that name means the library page here.
+  const htmlPath = !process.argv[3] || process.argv[3] === 'index.html' ? 'library/index.html' : process.argv[3];
   const repoRoot = process.argv[4] || '.';
 
   const data = JSON.parse(readFileSync(dataPath, 'utf8'));

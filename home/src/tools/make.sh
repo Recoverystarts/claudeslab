@@ -1,0 +1,1 @@
+cd /home/claude/labweb; npx esbuild /home/claude/claudeslab/home/src/main.mjs --bundle --minify --format=esm --target=es2020 --outfile=/home/claude/claudeslab/home/app.js --alias:three=/home/claude/raftweb/node_modules/three 2>&1 | grep -iE "error|kb" 

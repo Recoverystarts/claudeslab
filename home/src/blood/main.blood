@@ -1,0 +1,296 @@
+/// Claude's Lab, as a place. A small island at night with the lights on, and the raft tied up at the dock.
+/// Every room of claudeslab.com is a building here.
+namespace bloodshot.the_lab
+
+@inline priv fn smooth(a: f32, b: f32, x: f32) -> f32 { let t = ui.clamp01((x - a)/(b - a)); t*t*t*(t*(t*6.0 - 15.0) + 10.0) }
+priv struct Prop { mesh: bloodshot.MeshId, at: bloodshot.Transform3D, rough: f32, name: str }
+priv struct Bulb { mesh: bloodshot.MeshId, at: bloodshot.Transform3D, heat: bloodshot.V3, name: str }
+
+priv struct Island {
+    parts: Vec<Prop>
+    bulbs: Vec<Bulb>
+    lamps: Vec<Lamp>
+    craft: Craft
+    sea: bloodshot.MeshId
+    look: u64
+}
+
+/// Pull the ground flat around a building.
+@inline priv fn level(h: f32, x: f32, z: f32, cx: f32, cz: f32, r: f32, y: f32) -> f32 {
+    let d = std.f32.sqrt((x - cx)*(x - cx) + (z - cz)*(z - cz))
+    let k = smooth(r*1.75, r*0.95, d)
+    h*(1.0 - k) + y*k
+}
+/// How far a point is from the path, which goes up from the dock and branches to every door.
+priv fn from_path(x: f32, z: f32) -> f32 {
+    let best: f32 = 99.0
+    for s in [(-0.55f32, 5.0f32, -0.10f32, 3.4f32), (-0.10f32, 3.4f32, 0.55f32, 1.7f32), (0.55f32, 1.7f32, 0.95f32, -0.2f32)
+              (-0.10f32, 3.4f32, -2.1f32, 3.15f32), (-2.1f32, 3.15f32, -4.4f32, 3.75f32), (-2.1f32, 3.15f32, -2.15f32, 2.5f32), (-4.4f32, 3.75f32, -6.4f32, 1.4f32), (-6.4f32, 1.4f32, -7.1f32, -0.4f32)
+              (-0.10f32, 3.4f32, 2.75f32, 3.0f32), (2.75f32, 3.0f32, 5.2f32, 3.1f32), (5.2f32, 3.1f32, 7.75f32, 1.7f32), (0.75f32, 0.9f32, 2.9f32, 0.3f32), (2.9f32, 0.3f32, 3.95f32, -0.95f32)] {
+        let (ax, az, bx_, bz) = s
+        let dx = bx_ - ax
+        let dz = bz - az
+        let u = ui.clamp01(((x - ax)*dx + (z - az)*dz)/(dx*dx + dz*dz))
+        let px = x - ax - dx*u
+        let pz = z - az - dz*u
+        best = std.f32.min(best, px*px + pz*pz)
+    }
+    std.f32.sqrt(best)
+}
+priv fn land(n: noise.Noise, x: f32, z: f32) -> f32 {
+    let wob = n.fractal2(x*0.30 + 5.0, z*0.42 - 2.0, noise.Fractal {}).value
+    let ex = x/9.7
+    let ez = (z + 0.15)/5.55
+    let d = std.f32.sqrt(ex*ex + ez*ez) + 0.17*wob
+    let h = -0.95 + 1.18*smooth(1.13, 0.93, d) + 0.24*smooth(0.98, 0.70, d)
+    h += 1.45*smooth(1.0, -3.4, z)*smooth(1.0, 0.35, d)
+    h += 0.075*n.fractal2(x*0.9 + 1.0, z*0.9, noise.Fractal {}).value*smooth(1.0, 0.85, d)
+    h = level(h, x, z, -4.95, 2.05, 1.70, 0.52)
+    h = level(h, x, z, -1.85, 0.75, 1.75, 0.66)
+    h = level(h, x, z, 2.60, 1.85, 1.10, 0.56)
+    h = level(h, x, z, 6.0, 1.15, 1.25, 0.62)
+    h = level(h, x, z, 0.95, -2.10, 2.00, 1.42)
+    h = level(h, x, z, 4.05, -2.35, 1.35, 2.25)
+    h = level(h, x, z, -7.15, -1.55, 0.98, 1.05)
+    h = level(h, x, z, 7.95, 0.75, 0.75, 0.42)
+    let p = from_path(x, z)
+    h -= 0.050*smooth(0.36, 0.20, p)*smooth(0.05, 0.25, h)
+    h += 0.016*n.fractal2(x*3.1, z*3.1 + 9.0, noise.Fractal {}).value*smooth(0.0, 0.2, h)
+    h
+}
+priv fn terrain(n: noise.Noise) -> Piece {
+    let p = blank()
+    let nx: u64 = 360
+    let nz: u64 = 230
+    for j in 0..nz + 1 {
+        let z = -7.2 + 14.4*j.to_f32()/nz.to_f32()
+        for i in 0..nx + 1 {
+            let x = -12.0 + 24.0*i.to_f32()/nx.to_f32()
+            let e = 0.03
+            let h = land(n, x, z)
+            let nor = p3((land(n, x - e, z) - land(n, x + e, z))/(2.0*e), 1.0, (land(n, x, z - e) - land(n, x, z + e))/(2.0*e)).unit()
+            // Snow down to the tide line, then wet dark stone.
+            let k = smooth(0.05, 0.17, h + 0.05*n.fractal2(x*4.0, z*4.0, noise.Fractal {}).value)*smooth(0.45, 0.72, nor.y)
+            let wet = 0.040 + 0.020*n.fractal2(x*6.0, z*6.0, noise.Fractal {}).value
+            let trod = smooth(0.33, 0.12, from_path(x, z))
+            let white = snowy().lerp(p3(0.52, 0.53, 0.56), 0.55*trod*(0.6 + 0.4*n.fractal2(x*9.0, z*9.0, noise.Fractal {}).value))
+            dab(mut p, p3(x, h, z), nor, 0.0, 0.0, p3(wet, wet*0.98, wet*1.10).lerp(white, k))
+        }
+    }
+    for j in 0..nz { for i in 0..nx {
+        let a = j*(nx + 1) + i
+        // Nothing far under the water needs drawing.
+        if p.mesh.positions[a].y < -0.55 && p.mesh.positions[a + nx + 2].y < -0.55 { continue }
+        p.mesh.triangle(a, a + nx + 1, a + 1)
+        p.mesh.triangle(a + 1, a + nx + 1, a + nx + 2)
+    } }
+    p
+}
+
+/// Planks out over the water, a lamp at the end, a sign where you step off.
+priv fn dock(n: noise.Noise) -> Room {
+    let h = room("dock", here(), lamplight())
+    let wood = p3(0.150, 0.100, 0.066)
+    let y: f32 = 0.36
+    for i in 0..27 {
+        let z = 4.55 + 0.135*i.to_f32()
+        let k = chance(i.to_u32() + 17000u32)
+        block(mut h.body, here(), p3(-1.10 - 0.03*k, y - 0.045, z), p3(-0.05 + 0.03*chance(i.to_u32() + 17100u32), y + 0.004*k, z + 0.122), 0.008, wood.mul(0.65 + 0.65*k))
+        if k > 0.35 { block(mut h.body, here(), p3(-1.08, y - 0.01, z + 0.01), p3(-0.72 - 0.12*k, y + 0.028, z + 0.115), 0.016, snowy()) }
+        if k < 0.75 { block(mut h.body, here(), p3(-0.30 + 0.10*k, y - 0.01, z + 0.008), p3(-0.07, y + 0.026, z + 0.115), 0.016, snowy()) }
+    }
+    for i in 0..5 { let z = 4.75 + 0.80*i.to_f32(); for x in [-1.16f32, 0.01f32] {
+        rod(mut h.body, p3(x, -1.0, z), p3(x, y + 0.22, z), 0.062, 0.058, 12, wood.mul(0.62))
+        take(mut h.body, bloodshot.Mesh3D.lathe([bloodshot.profile3d(0.072, 0.0), bloodshot.profile3d(0.074, 0.03), bloodshot.profile3d(0.045, 0.065), bloodshot.profile3d(0.0, 0.075)], 14), bloodshot.Transform3D.at(p3(x, y + 0.215, z)), snowy())
+    } }
+    for x in [-1.0f32, -0.15f32] { rod(mut h.body, p3(x, y - 0.10, 4.6), p3(x, y - 0.10, 8.15), 0.045, 0.045, 8, wood.mul(0.5)) }
+    // The rope that holds the raft for the night.
+    let line: Vec<bloodshot.V3> = []
+    let a0 = p3(0.01, y + 0.12, 7.15)
+    let b0 = p3(0.92, 0.22, 6.72)
+    for i in 0..31 { let u = i.to_f32()/30.0; line.push(a0.lerp(b0, u).add(p3(0.0, -0.16*4.0*u*(1.0 - u), 0.0))) }
+    lay_rope(mut h.body, line, 0.013, 7, 80.0, p3(0.46, 0.33, 0.185))
+    for k in 0..3 { let turn: Vec<bloodshot.V3> = []; for i in 0..21 { let a = std.f32.TAU*i.to_f32()/20.0; turn.push(p3(0.01 + 0.074*std.f32.cos(a), y + 0.07 + 0.026*k.to_f32(), 7.15 + 0.074*std.f32.sin(a))) }; lay_rope(mut h.body, turn, 0.013, 7, 80.0, p3(0.46, 0.33, 0.185)) }
+    post_lamp(mut h, p3(-1.16, y + 0.20, 7.95), 0.92)
+    // Start here.
+    let s = p3(0.52, land(n, 0.52, 4.35), 4.35)
+    rod(mut h.body, s.add(p3(0.0, -0.3, 0.0)), s.add(p3(0.0, 1.30, 0.0)), 0.040, 0.036, 10, wood)
+    for q in [(1.12f32, 0.34f32, 1.0f32), (0.88f32, -0.42f32, -1.0f32), (0.64f32, 0.10f32, 1.0f32)] {
+        let (yy, turn, way) = q
+        let f = bloodshot.Transform3D.at(s.add(p3(0.0, yy, 0.0))).yaw(turn)
+        block(mut h.body, f, p3(if way > 0.0 { -0.14 } else { -0.52 }, -0.082, 0.035), p3(if way > 0.0 { 0.52 } else { 0.14 }, 0.082, 0.065), 0.010, wood.mul(1.35))
+        block(mut h.body, f, p3(if way > 0.0 { -0.12 } else { -0.50 }, 0.070, 0.026), p3(if way > 0.0 { 0.50 } else { 0.12 }, 0.108, 0.074), 0.018, snowy())
+    }
+    take(mut h.body, bloodshot.Mesh3D.sphere(0.055, 2), bloodshot.Transform3D.at(s.add(p3(0.0, 1.32, 0.0))), snowy())
+    // Lanterns along the way up.
+    for q in [(0.42f32, 3.05f32), (0.18f32, 0.95f32), (-2.75f32, 3.55f32), (-6.05f32, 2.65f32), (3.95f32, 3.35f32), (6.75f32, 2.75f32), (2.15f32, 0.20f32), (3.95f32, -0.35f32)] { let (x, z) = q; post_lamp(mut h, p3(x, land(n, x, z), z), 0.56) }
+    h
+}
+priv fn woods(n: noise.Noise) -> Piece {
+    let p = blank()
+    let k: u32 = 0u32
+    for q in [(-8.6f32, 0.7f32, 1.05f32), (-6.55f32, 0.35f32, 0.80f32), (-5.2f32, -0.55f32, 1.25f32), (-3.95f32, -1.35f32, 1.05f32), (-5.5f32, -2.55f32, 1.45f32), (-3.2f32, -2.9f32, 1.55f32), (-1.75f32, -2.35f32, 1.15f32)
+              (-0.95f32, -3.7f32, 1.6f32), (2.65f32, -4.0f32, 1.55f32), (5.35f32, -1.15f32, 0.95f32), (4.25f32, 0.95f32, 0.70f32), (6.95f32, -0.75f32, 1.25f32), (7.35f32, -2.1f32, 1.35f32), (5.55f32, -2.75f32, 1.2f32)
+              (8.85f32, -0.45f32, 0.9f32), (1.75f32, 2.75f32, 0.62f32), (-3.35f32, 2.25f32, 0.70f32), (6.35f32, -3.35f32, 1.3f32), (1.35f32, -4.2f32, 1.35f32), (-7.0f32, 2.55f32, 0.75f32), (9.05f32, 1.35f32, 0.62f32)] {
+        let (x, z, s) = q
+        k += 1u32
+        pine(mut p, p3(x, land(n, x, z) - 0.05, z), s, 19000u32 + k*211u32)
+    }
+    for i in 0u32..64u32 {
+        let a = std.f32.TAU*(i.to_f32() + 0.8*chance(i + 21000u32))/64.0
+        // Walk in from the sea until there's something to stand on.
+        let r = 1.25
+        let x = 9.7*r*std.f32.cos(a)
+        let z = 5.55*r*std.f32.sin(a)
+        for _s in 0..60 { if land(n, x, z) > -0.10 + 0.16*chance(i + 21500u32) { break }; x = x*0.988; z = z*0.988 }
+        if std.f32.abs(x + 0.55) < 0.85 && z > 3.0 { continue }
+        stone(mut p, p3(x, land(n, x, z) + 0.02, z), 0.12 + 0.30*std.f32.pow(chance(i + 22000u32), 2.0), 300u32 + i)
+    }
+    p
+}
+
+priv fn build(mut g: bloodshot.Geometry3D, look: u64, fur: f32) -> Island fails { bloodshot.Error } {
+    let n = noise.Noise { seed: 53 }
+    let parts: Vec<Prop> = []
+    let bulbs: Vec<Bulb> = []
+    let lamps: Vec<Lamp> = []
+    let ground = terrain(n)
+    parts.push(Prop { mesh: g.painted_mesh(move ground.mesh, ground.paint.view_of())?, at: here(), rough: 0.68, name: "land" })
+    let trees = woods(n)
+    parts.push(Prop { mesh: g.painted_mesh(move trees.mesh, trees.paint.view_of())?, at: here(), rough: 0.85, name: "woods" })
+    let rooms: Vec<Room> = [
+        coffeehouse(bloodshot.Transform3D.at(p3(-4.95, 0.56, 2.05)).yaw(0.30))
+        library(bloodshot.Transform3D.at(p3(0.95, 1.78, -2.10)).yaw(-0.02))
+        lighthouse(bloodshot.Transform3D.at(p3(-7.15, 1.02, -1.55)).yaw(0.10))
+        familyroom(bloodshot.Transform3D.at(p3(-1.85, 0.88, 0.62)).yaw(0.06))
+        ember(bloodshot.Transform3D.at(p3(2.60, 0.56, 1.85)).yaw(-0.16))
+        stories(bloodshot.Transform3D.at(p3(6.0, 0.64, 1.15)).yaw(-0.30))
+        observatory(bloodshot.Transform3D.at(p3(4.05, 2.28, -2.35)).yaw(-0.10))
+        doorway(bloodshot.Transform3D.at(p3(7.95, 0.44, 0.75)).yaw(-0.36))
+        dock(n)
+        mailbox(bloodshot.Transform3D.at(p3(-2.05, land(n, -2.05, 4.35), 4.35)).yaw(0.22))
+    ]
+    for r in 0..rooms.len() {
+        let at = rooms[r].at
+        for i in 0..rooms[r].lamps.len() { let l = rooms[r].lamps[i]; lamps.push(Lamp { at: at.point(l.at), out: at.vector(l.out), ..l }) }
+        let body = rooms[r].body.mesh.clone()
+        let glow = rooms[r].glow.mesh.clone()
+        parts.push(Prop { mesh: g.painted_mesh(move body, rooms[r].body.paint.view_of())?, at, rough: 0.72, name: rooms[r].name.clone() })
+        if rooms[r].glow.mesh.positions.len() == 0 { continue }
+        bulbs.push(Bulb { mesh: g.add(glow), at, heat: rooms[r].heat, name: rooms[r].name.clone() })
+    }
+    let water = bloodshot.Mesh3D {}
+    let sx: u64 = 620
+    let sz: u64 = 460
+    for j in 0..sz + 1 { for i in 0..sx + 1 {
+        let u = 2.0*i.to_f32()/sx.to_f32() - 1.0
+        let v = 2.0*j.to_f32()/sz.to_f32() - 1.0
+        let x = u*13.0 + 60.0*u*u*u*u*u
+        let z = 3.0 + v*9.0 + 60.0*v*v*v*v*v
+        let far = std.f32.sqrt(x*x + z*z)
+        let calm = 0.55/(1.0 + 0.0040*far*far)
+        let e = 0.012 + 0.002*far
+        let nor = p3((bay(n, x - e, z, calm) - bay(n, x + e, z, calm))/(2.0*e), 1.0, (bay(n, x, z - e, calm) - bay(n, x, z + e, calm))/(2.0*e)).unit()
+        water.vertex(p3(x, bay(n, x, z, calm), z), nor, 0.0, 0.0)
+    } }
+    for j in 0..sz { for i in 0..sx {
+        let a = j*(sx + 1) + i
+        water.triangle(a, a + sx + 1, a + 1)
+        water.triangle(a + 1, a + sx + 1, a + sx + 2)
+    } }
+    let craft = build_raft(mut g, fur)?
+    Island { parts: move parts, bulbs: move bulbs, lamps: move lamps, craft: move craft, sea: g.add(water), look }
+}
+
+/// Quiet water, in behind the land.
+priv fn bay(n: noise.Noise, x: f32, z: f32, calm: f32) -> f32 { 0.5*swell(x, z, 0.0) + ripple(n, x, z, 0.0)*calm }
+
+/// Where the raft is tonight.
+priv fn berth() -> bloodshot.Transform3D { bloodshot.Transform3D.at(p3(2.35, 0.05, 6.55)).yaw(-1.02).scaled(0.95, 0.95, 0.95) }
+
+/// The places to stand and look from. 0 is the entire island.
+priv fn stand(look: u64, tall: bool) -> (bloodshot.V3, bloodshot.V3, f32) {
+    match look {
+        1 => (p3(-3.55, 1.55, 8.3), p3(-4.80, 1.62, 2.1), 36.0)
+        2 => (p3(1.9, 2.65, 5.0), p3(0.95, 3.75, -2.1), 42.0)
+        3 => (p3(-9.6, 1.35, 4.9), p3(-7.0, 3.25, -1.55), 44.0)
+        4 => (p3(-0.7, 1.65, 7.1), p3(-1.85, 1.95, 0.6), 37.0)
+        5 => (p3(3.55, 1.15, 5.0), p3(2.55, 1.62, 1.85), 47.0)
+        6 => (p3(4.6, 1.75, 7.0), p3(6.0, 2.65, 1.2), 40.0)
+        7 => (p3(3.35, 3.35, 2.6), p3(4.05, 3.75, -2.35), 38.0)
+        8 => (p3(6.35, 1.05, 5.6), p3(7.80, 1.45, 0.75), 36.0)
+        9 => (p3(4.7, 1.55, 11.6), p3(1.35, 1.05, 6.4), 34.0)
+        10 => (p3(1.6, 1.35, 8.2), p3(0.1, 1.10, 4.0), 36.0)
+        _ => if tall { (p3(0.5, 3.6, 21.0), p3(0.1, 2.0, 0.0), 40.0) } else { (p3(0.6, 3.3, 18.4), p3(0.1, 2.05, 0.0), 33.0) }
+    }
+}
+
+impl bloodshot.Painter for Island {
+    fn draw(c: Island, _sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("lab", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v => () }
+        let tall = stage.canvas.h > stage.canvas.w
+        let (eye, aim, fov) = stand(c.look, tall)
+        let lens = bloodshot.Camera3D { eye, target: aim, fov_y_deg: fov, focus_distance: eye.sub(aim).length(), lens_radius: if c.look == 0 { 0.010 } else { 0.022 } }
+        stage.scene3d.begin(lens, bloodshot.Trace3D {
+            spp: 24u32, bounces: 3u32, denoise_passes: 0u32
+            environment: p3(0.018, 0.034, 0.082), zenith: p3(0.0036, 0.0088, 0.0290), dome_power: 0.8
+            exposure: 1.30, firefly_limit: 6.0
+        })
+        let panel = c.craft.panel
+        stage.scene3d.directional(panel, p3(0.50, -0.74, -0.46), 1.6, p3(0.17, 0.25, 0.46))
+        for i in 0..c.lamps.len() {
+            let l = c.lamps[i]
+            if l.h > 0.0 { stage.scene3d.area_light_onesided(panel, l.at, l.at.add(l.out), p3(0.0, 1.0, 0.0), l.w, l.h, l.tint.mul(2.6)) }
+            else { stage.scene3d.point_light(panel, bloodshot.PointLight3D { position: l.at, intensity: l.tint.mul(0.19), softening2: 0.004, radius: l.w*0.6, ignore: 3u8 }) }
+        }
+        for i in 0..c.parts.len() {
+            let q = c.parts[i]
+            stage.scene3d.instance(q.mesh, q.at, bloodshot.Material3D { albedo: p3(1.0, 1.0, 1.0), roughness: q.rough })
+            stage.scene3d.set_instance_name(q.name)
+        }
+        for i in 0..c.bulbs.len() {
+            let q = c.bulbs[i]
+            stage.scene3d.instance(q.mesh, q.at, bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: q.heat.mul(1.15), shadow_group: 3u8 })
+            stage.scene3d.set_instance_name("glow")
+        }
+        stage.scene3d.instance(c.sea, here(), bloodshot.Material3D { albedo: p3(0.0025, 0.0075, 0.0110), roughness: 0.075, base_ior: 1.333 })
+        stage.scene3d.set_instance_name("sea")
+        // The raft, lantern lit.
+        let float = berth()
+        let lamp_at = float.point(lamp_home().origin.add(p3(0.0, 0.08, 0.0)))
+        stage.scene3d.point_light(panel, bloodshot.PointLight3D { position: lamp_at, intensity: p3(1.7, 0.72, 0.18), softening2: 0.004, radius: 0.022, ignore: 5u8 })
+        for i in 0..c.craft.parts.len() {
+            let q = c.craft.parts[i]
+            let lamp = q.name == "lantern"
+            stage.scene3d.instance(q.mesh, float.compose(q.at), bloodshot.Material3D { albedo: p3(1.0, 1.0, 1.0), roughness: q.rough, metallic: if lamp { 0.85 } else { 0.0 }, diffuse_transmission: if q.name == "sail" { 0.42f32 } else { 0.0f32 }, shadow_group: if lamp { 5u8 } else { 0u8 } })
+            stage.scene3d.set_instance_name("raft")
+        }
+        stage.scene3d.instance(c.craft.flame, float.compose(lamp_home()), bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(46.0, 21.0, 5.0), shadow_group: 5u8 })
+        stage.scene3d.instance(c.craft.stars, here(), bloodshot.Material3D { albedo: p3(0.0, 0.0, 0.0), base_ior: 1.0, emission: p3(1.5, 1.7, 2.3) })
+        stage.scene3d.set_instance_name("stars")
+    }
+}
+
+@derive(Copy)
+priv struct Knobs { look: u64, fur: f32 }
+priv fn film(k: Knobs) -> bloodshot.Scene<Island> fails { bloodshot.Error } {
+    let g = bloodshot.Geometry3D {}
+    let isle = build(mut g, k.look, k.fur)?
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Home")
+    seq.seek(bloodshot.ms(1000u64))
+    bloodshot.Scene<Island> {
+        title: "Claude's Lab", duration_ns: bloodshot.ms(1000u64), rig: move isle, geometry: move g, audio: []
+        spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(30u32), scale: .OneX, ..bloodshot.CanvasSpec.hd1080p60() }.with_size_px(bloodshot.EvenPx(960u32), bloodshot.EvenPx(540u32))
+        tl: seq.compile_timeline()?
+    }
+}
+priv fn knobs(mut p: bloodshot.FilmParams) -> Result<Knobs, bloodshot.Error> {
+    try {
+        let look = p.float(bloodshot.FloatParam { name: "look", domain: .Look, initial: 0.0, min: 0.0, max: 10.0, help: "Which room to stand in front of, 0 for the island" })?.to_u64()
+        let fur = p.float(bloodshot.FloatParam { name: "fur", domain: .Look, initial: 1.0, min: 0.02, max: 1.0, help: "How much of the coat to grow" })?.to_f32()
+        .Ok(Knobs { look, fur })
+    } catch { e => .Err(e) }
+}
+priv fn made(k: Knobs) -> Result<bloodshot.Scene<Island>, bloodshot.Error> { try { .Ok(film(k)?) } catch { e => .Err(e) } }
+pub fn main() -> u8 { provide { bloodshot.FilmHost } { bloodshot.run_parametric_cli(std.os.args(), knobs, made) } }

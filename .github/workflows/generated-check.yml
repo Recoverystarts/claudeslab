@@ -46,9 +46,9 @@ jobs:
         run: node scripts/build-papers-index.mjs
       - name: The committed output must match a fresh regenerate
         run: |
-          if ! git diff --quiet -- index.html papers/index.html data/home-cards.hash; then
-            git --no-pager diff --stat -- index.html papers/index.html data/home-cards.hash
-            git --no-pager diff -- index.html papers/index.html data/home-cards.hash | head -60
+          if ! git diff --quiet -- library/index.html papers/index.html data/home-cards.hash; then
+            git --no-pager diff --stat -- library/index.html papers/index.html data/home-cards.hash
+            git --no-pager diff -- library/index.html papers/index.html data/home-cards.hash | head -60
             echo "::error::a generated page differs from a fresh regenerate: edit data/home-cards.json or papers/papers.json, run node scripts/build-home-index.mjs && node scripts/build-papers-index.mjs, and commit the outputs"
             exit 1
           fi

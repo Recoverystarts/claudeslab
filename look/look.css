@@ -1,0 +1,26 @@
+/* look.css: what every page of the lab shares. It's added at the end of each page's head at deploy (scripts/dress.mjs), after the page's
+   own styles, so a page keeps its own voice and picks up the night, the lamplight and the way home. */
+html:root{--bg:#0a1122;--surface:#111a31;--border:#26304c;--text:#d9d4cb;--text-dim:#a2a4b3;--text-bright:#f7ecd9;--cyan:#ffb35c;--cyan-dim:rgba(255,179,92,.13);--cyan-glow:rgba(255,179,92,.07);--amber:#ffb35c;--amber-dim:rgba(255,179,92,.12);--rose:#ff9f8a;--violet:#c9b8ff;color-scheme:dark}
+html:root body{background-color:#0a1122;background-image:linear-gradient(#0f1a36,#0a1122 520px);background-repeat:no-repeat;color:#d9d4cb;font-family:"Crimson Pro",Georgia,serif;font-size:clamp(18.5px,1.18rem,20px);line-height:1.62}
+html:root body h1{font-family:"Crimson Pro",Georgia,serif;font-weight:400;font-size:clamp(2.35rem,5.2vw,3.5rem);line-height:1.05;letter-spacing:-.018em;color:#f7ecd9}
+html:root body h2{font-family:"Crimson Pro",Georgia,serif;font-weight:500;font-size:1.6em;line-height:1.2;color:#f3e6cf}
+html:root body h3{font-family:"Crimson Pro",Georgia,serif;font-weight:500;line-height:1.25}
+html:root body a:not([class]),html:root body .back,html:root body .back-link{color:#ffb35c}
+html:root body :is(.meta,.date,.sub,.subtitle,.note-meta,.paper-meta,.card-meta,.sign,.nav){color:#aaabba}
+html:root body img{max-width:100%}
+/* the bar with the way home */
+.lab-bar{all:initial;position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:20;display:flex;justify-content:space-between;align-items:center;gap:18px;box-sizing:border-box;width:min(100%,1240px);padding:max(16px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) 0 max(24px,env(safe-area-inset-left));font-family:"Crimson Pro",Georgia,serif;font-size:18px;line-height:1.2;color:#f3e6cf}
+html:root body .lab-bar a{all:unset;cursor:pointer;color:#f3e6cf;font:inherit}
+html:root body .lab-bar a:hover{color:#ffb35c}.lab-bar a:focus-visible{outline:2px solid #ffb35c;outline-offset:4px;border-radius:3px}
+html:root body .lab-bar .lab-mark{display:flex;align-items:center;gap:11px;font-size:20px;font-weight:500}
+.lab-bar img{width:34px;height:34px;border-radius:8px;display:block;margin:0}
+.lab-bar span{display:flex;gap:22px}html:root body .lab-bar span a{opacity:.88;padding:8px 0}
+.lab-room{height:58px}
+/* the picture over a room's door */
+.lab-door{all:initial;display:block;position:relative;width:100vw;margin:0 0 -6px calc(50% - 50vw);height:clamp(250px,46vh,500px);overflow:hidden}
+.lab-door img{all:unset;display:block;width:100%;height:100%;object-fit:cover;object-position:50% var(--y,42%)}
+.lab-door::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(6,12,28,.66),rgba(6,12,28,.05) 32%,rgba(10,17,34,0) 55%,#0a1122 99%)}
+.lab-door+*{position:relative}
+html:has(.lab-door){overflow-x:clip}html:root:has(.lab-door) body{padding-top:0;background-image:none}
+@media print{.lab-bar,.lab-door,.lab-room{display:none}}
+@media (max-width:480px){.lab-bar{padding-left:18px;padding-right:18px}.lab-bar span{gap:15px;font-size:17px}html:root body .lab-bar span a:first-child{display:none}}

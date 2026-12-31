@@ -1,0 +1,325 @@
+/// The squirrel: a handful of soft tubes, posed by hand and covered in fur.
+/// Every hair remembers the same root on every pose, so the coat never flickers.
+namespace bloodshot.the_lab
+
+@inline priv fn p3(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+/// One knot of a soft tube.
+@derive(Copy)
+priv struct Knot { at: bloodshot.V3, wide: f32, deep: f32 }
+@inline priv fn k(x: f32, y: f32, z: f32, wide: f32, deep: f32) -> Knot { Knot { at: p3(x, y, z), wide, deep } }
+
+priv const PARTS: u64 = 9
+priv const RINGS: u64 = 26
+
+/// Nine tubes: body, head, tail, two ears, four legs. Faces -x, y up, z to the camera.
+priv struct Pose { tubes: Vec<Vec<Knot>> }
+
+priv fn gather() -> Pose {
+    Pose { tubes: [
+        [k(0.105, 0.085, 0.0, 0.045, 0.045), k(0.080, 0.105, 0.0, 0.066, 0.070), k(0.030, 0.122, 0.0, 0.066, 0.074), k(-0.030, 0.120, 0.0, 0.054, 0.060), k(-0.070, 0.138, 0.0, 0.038, 0.042)]
+        [k(-0.058, 0.160, 0.0, 0.030, 0.030), k(-0.082, 0.172, 0.0, 0.043, 0.046), k(-0.112, 0.168, 0.0, 0.041, 0.041), k(-0.138, 0.154, 0.0, 0.025, 0.024), k(-0.156, 0.146, 0.0, 0.011, 0.011)]
+        [k(0.110, 0.080, 0.0, 0.018, 0.018), k(0.160, 0.100, 0.0, 0.030, 0.026), k(0.185, 0.165, 0.0, 0.040, 0.034), k(0.172, 0.235, 0.0, 0.044, 0.038), k(0.180, 0.300, 0.0, 0.042, 0.036), k(0.225, 0.335, 0.0, 0.030, 0.026), k(0.262, 0.325, 0.0, 0.010, 0.010)]
+        [k(-0.080, 0.205, 0.022, 0.012, 0.007), k(-0.076, 0.226, 0.027, 0.010, 0.006), k(-0.070, 0.244, 0.030, 0.003, 0.003)]
+        [k(-0.080, 0.205, -0.022, 0.012, 0.007), k(-0.076, 0.226, -0.027, 0.010, 0.006), k(-0.070, 0.244, -0.030, 0.003, 0.003)]
+        [k(-0.050, 0.100, 0.034, 0.018, 0.018), k(-0.062, 0.055, 0.038, 0.011, 0.012), k(-0.082, 0.012, 0.036, 0.010, 0.010)]
+        [k(-0.050, 0.100, -0.034, 0.018, 0.018), k(-0.058, 0.055, -0.038, 0.011, 0.012), k(-0.076, 0.012, -0.036, 0.010, 0.010)]
+        [k(0.078, 0.085, 0.048, 0.034, 0.024), k(0.052, 0.045, 0.058, 0.020, 0.016), k(0.012, 0.010, 0.056, 0.012, 0.009)]
+        [k(0.078, 0.085, -0.048, 0.034, 0.024), k(0.052, 0.045, -0.058, 0.020, 0.016), k(0.012, 0.010, -0.056, 0.012, 0.009)]
+    ] }
+}
+
+priv fn stretch() -> Pose {
+    Pose { tubes: [
+        [k(0.135, 0.100, 0.0, 0.040, 0.040), k(0.090, 0.112, 0.0, 0.056, 0.060), k(0.015, 0.118, 0.0, 0.053, 0.058), k(-0.062, 0.126, 0.0, 0.046, 0.050), k(-0.112, 0.142, 0.0, 0.034, 0.038)]
+        [k(-0.104, 0.160, 0.0, 0.030, 0.030), k(-0.130, 0.170, 0.0, 0.043, 0.046), k(-0.160, 0.164, 0.0, 0.041, 0.041), k(-0.186, 0.150, 0.0, 0.025, 0.024), k(-0.204, 0.142, 0.0, 0.011, 0.011)]
+        [k(0.140, 0.098, 0.0, 0.018, 0.018), k(0.200, 0.110, 0.0, 0.030, 0.026), k(0.255, 0.140, 0.0, 0.040, 0.034), k(0.305, 0.180, 0.0, 0.043, 0.038), k(0.350, 0.215, 0.0, 0.040, 0.034), k(0.392, 0.225, 0.0, 0.028, 0.024), k(0.425, 0.215, 0.0, 0.010, 0.010)]
+        [k(-0.126, 0.203, 0.022, 0.012, 0.007), k(-0.118, 0.223, 0.027, 0.010, 0.006), k(-0.108, 0.239, 0.030, 0.003, 0.003)]
+        [k(-0.126, 0.203, -0.022, 0.012, 0.007), k(-0.118, 0.223, -0.027, 0.010, 0.006), k(-0.108, 0.239, -0.030, 0.003, 0.003)]
+        [k(-0.080, 0.108, 0.030, 0.017, 0.017), k(-0.124, 0.084, 0.034, 0.011, 0.012), k(-0.170, 0.066, 0.032, 0.010, 0.010)]
+        [k(-0.080, 0.108, -0.030, 0.017, 0.017), k(-0.118, 0.080, -0.034, 0.011, 0.012), k(-0.160, 0.058, -0.032, 0.010, 0.010)]
+        [k(0.110, 0.095, 0.044, 0.032, 0.022), k(0.150, 0.065, 0.050, 0.018, 0.015), k(0.200, 0.050, 0.046, 0.012, 0.009)]
+        [k(0.110, 0.095, -0.044, 0.032, 0.022), k(0.146, 0.062, -0.050, 0.018, 0.015), k(0.192, 0.044, -0.046, 0.012, 0.009)]
+    ] }
+}
+
+/// Curled against the cold: a comma of fur with its tail pulled round like a blanket.
+priv fn curl() -> Pose {
+    Pose { tubes: [
+        [k(0.112, 0.050, 0.046, 0.046, 0.044), k(0.122, 0.074, -0.014, 0.068, 0.066), k(0.058, 0.092, -0.062, 0.074, 0.076), k(-0.028, 0.090, -0.056, 0.062, 0.066), k(-0.078, 0.086, -0.010, 0.044, 0.050)]
+        [k(-0.080, 0.106, 0.012, 0.034, 0.034), k(-0.074, 0.121, 0.044, 0.050, 0.050), k(-0.066, 0.115, 0.076, 0.046, 0.044), k(-0.058, 0.103, 0.106, 0.029, 0.027), k(-0.052, 0.095, 0.127, 0.013, 0.013)]
+        [k(0.122, 0.044, 0.052, 0.018, 0.018), k(0.128, 0.038, 0.098, 0.031, 0.028), k(0.086, 0.034, 0.136, 0.037, 0.031), k(0.018, 0.031, 0.154, 0.039, 0.030), k(-0.054, 0.030, 0.152, 0.038, 0.029), k(-0.116, 0.032, 0.126, 0.031, 0.025), k(-0.152, 0.035, 0.086, 0.010, 0.010)]
+        [k(-0.106, 0.157, 0.040, 0.013, 0.007), k(-0.118, 0.178, 0.036, 0.011, 0.006), k(-0.126, 0.196, 0.030, 0.003, 0.003)]
+        [k(-0.044, 0.161, 0.040, 0.013, 0.007), k(-0.034, 0.183, 0.036, 0.011, 0.006), k(-0.028, 0.201, 0.030, 0.003, 0.003)]
+        [k(-0.086, 0.066, 0.040, 0.017, 0.017), k(-0.092, 0.046, 0.082, 0.012, 0.012), k(-0.074, 0.052, 0.116, 0.010, 0.010)]
+        [k(-0.046, 0.064, 0.036, 0.017, 0.017), k(-0.030, 0.046, 0.080, 0.012, 0.012), k(-0.034, 0.052, 0.114, 0.010, 0.010)]
+        [k(0.112, 0.060, 0.034, 0.036, 0.028), k(0.076, 0.036, 0.070, 0.022, 0.018), k(0.034, 0.024, 0.092, 0.013, 0.010)]
+        [k(0.096, 0.050, -0.010, 0.034, 0.026), k(0.056, 0.030, 0.026, 0.020, 0.016), k(0.020, 0.018, 0.048, 0.012, 0.009)]
+    ] }
+}
+
+priv fn mix(a: Pose, b: Pose, t: f32) -> Pose {
+    let out: Vec<Vec<Knot>> = []
+    for i in 0..a.tubes.len() {
+        let row: Vec<Knot> = []
+        for j in 0..a.tubes[i].len() {
+            let x = a.tubes[i][j]
+            let y = b.tubes[i][j]
+            row.push(Knot { at: x.at.lerp(y.at, t), wide: x.wide + (y.wide - x.wide)*t, deep: x.deep + (y.deep - x.deep)*t })
+        }
+        out.push(move row)
+    }
+    Pose { tubes: move out }
+}
+
+/// A sampled ring of a tube: where it is, how wide, and which way is round.
+@derive(Copy)
+priv struct Ring { at: bloodshot.V3, along: bloodshot.V3, side: bloodshot.V3, up: bloodshot.V3 }
+@derive(Copy)
+priv struct Girth { wide: f32, deep: f32 }
+
+priv struct Skeleton { rings: Vec<Ring>, girth: Vec<Girth> }
+
+priv fn catmull(a: f32, b: f32, c: f32, d: f32, t: f32) -> f32 {
+    0.5*((2.0*b) + (c - a)*t + (2.0*a - 5.0*b + 4.0*c - d)*t*t + (3.0*b - a - 3.0*c + d)*t*t*t)
+}
+
+priv fn skeleton(pose: Pose) -> Skeleton {
+    let rings = Vec.with_capacity<Ring>(PARTS*RINGS)
+    let girth = Vec.with_capacity<Girth>(PARTS*RINGS)
+    for i in 0..pose.tubes.len() {
+        let n = pose.tubes[i].len()
+        let pts = Vec.with_capacity<bloodshot.V3>(RINGS)
+        for r in 0..RINGS {
+            let s = r.to_f32()/(RINGS - 1).to_f32()*(n - 1).to_f32()
+            let j = std.num.min<u64>(n - 2, std.f32.floor(s).to_u64())
+            let f = s - j.to_f32()
+            let a = pose.tubes[i][if j == 0 { 0u64 } else { j - 1 }]
+            let b = pose.tubes[i][j]
+            let c = pose.tubes[i][j + 1]
+            let d = pose.tubes[i][std.num.min<u64>(n - 1, j + 2)]
+            pts.push(p3(catmull(a.at.x, b.at.x, c.at.x, d.at.x, f), catmull(a.at.y, b.at.y, c.at.y, d.at.y, f), catmull(a.at.z, b.at.z, c.at.z, d.at.z, f)))
+            // Ends close like a thumb.
+            let cap = std.f32.sqrt(std.f32.max(0.0, 1.0 - std.f32.pow(std.f32.abs(2.0*r.to_f32()/(RINGS - 1).to_f32() - 1.0), 7.0)))
+            girth.push(Girth {
+                wide: std.f32.max(0.0006, catmull(a.wide, b.wide, c.wide, d.wide, f)*cap)
+                deep: std.f32.max(0.0006, catmull(a.deep, b.deep, c.deep, d.deep, f)*cap)
+            })
+        }
+        // Start each tube level, then carry that sense of level along it.
+        let first = p3(0.0, 1.0, 0.0).cross(pts[2].sub(pts[0]).unit())
+        let side = if first.length() > 0.25 { first.unit() } else { p3(0.0, 0.0, 1.0) }
+        for r in 0..RINGS {
+            let lo = pts[if r == 0 { 0u64 } else { r - 1 }]
+            let hi = pts[std.num.min<u64>(RINGS - 1, r + 1)]
+            let along = hi.sub(lo).unit()
+            side = side.sub(along.mul(along.dot(side))).unit()
+            if side.length() < 0.5 { side = along.cross(p3(0.0, 1.0, 0.0)).unit() }
+            rings.push(Ring { at: pts[r], along, side, up: along.cross(side).unit() })
+        }
+    }
+    Skeleton { rings: move rings, girth: move girth }
+}
+
+/// A hair: which tube, where on it, and its own small habits.
+@derive(Copy)
+priv struct Hair { part: u32, s: f32, turn: f32, long: f32, lay: f32, lean: f32, thick: f32, dye: f32 }
+
+@inline priv fn chance(n: u32) -> f32 {
+    let h = n
+    h = (h ^ (h >> 16)).wrapping_mul(0x45d9f3bu32)
+    h = (h ^ (h >> 16)).wrapping_mul(0x45d9f3bu32)
+    h = h ^ (h >> 16)
+    (h & 0xFFFFFFu32).to_f32()/16777216.0
+}
+
+priv fn coat(scale: f32) -> Vec<Hair> {
+    let counts: Vec<u32> = [5200u32, 2600u32, 6200u32, 130u32, 130u32, 260u32, 260u32, 420u32, 420u32]
+    let long: Vec<f32> = [0.026, 0.012, 0.050, 0.013, 0.013, 0.008, 0.008, 0.013, 0.013]
+    let thick: Vec<f32> = [0.00095, 0.00075, 0.00105, 0.0006, 0.0006, 0.0007, 0.0007, 0.0008, 0.0008]
+    let out: Vec<Hair> = []
+    for part in 0..9 {
+        let n = (counts[part].to_f32()*scale).to_u32()
+        for i in 0u32..n {
+            let key = part.to_u32()*100003u32 + i*7u32
+            // Short lashes round the eyes, so they stay visible.
+            let trim: f32 = 1.0
+            if part == 1 {
+                let hs = 0.02 + 0.96*chance(key + 1u32)
+                let ha = std.f32.TAU*chance(key + 2u32)
+                let near_s = std.f32.abs(hs - 0.60)/0.125
+                let near_a = std.f32.min(std.f32.abs(ha - 0.71), std.f32.abs(ha - 2.43))/0.46
+                let d = near_s*near_s + near_a*near_a
+                if d < 0.22 { trim = 0.12 } else if d < 1.0 { trim = 0.32 }
+            }
+            out.push(Hair {
+                part: part.to_u32()
+                s: 0.02 + 0.96*chance(key + 1u32)
+                turn: std.f32.TAU*chance(key + 2u32)
+                long: trim*long[part]*(0.62 + 0.62*chance(key + 3u32))
+                lay: 0.55 + 0.5*chance(key + 4u32)
+                lean: chance(key + 5u32) - 0.5
+                thick: thick[part]*(0.7 + 0.6*chance(key + 6u32))
+                dye: chance(key + 3u32) - 0.5
+            })
+        }
+    }
+    out
+}
+
+priv const HAIR_VERTS: u64 = 10
+
+/// Linear colour of a hair at its root (h = 0) or tip (h = 1).
+priv fn dye(hair: Hair, h: f32) -> bloodshot.V3 {
+    let russet = p3(0.33, 0.105, 0.030).mul(1.0 + 0.55*hair.dye)
+    let deep = p3(0.075, 0.026, 0.012)
+    let cream = p3(0.74, 0.60, 0.44)
+    // turn: 0 is the camera side, a quarter turn is up along the back.
+    let down = ui.clamp01(-1.5*std.f32.sin(hair.turn) - 0.25)
+    if hair.part == 0u32 { return deep.lerp(russet, 0.35 + 0.65*h).lerp(cream, down) }
+    if hair.part == 1u32 { return deep.lerp(russet, 0.45 + 0.55*h).lerp(cream, std.f32.max(down*ui.clamp01(hair.s*2.2 - 0.5), 0.75*ui.clamp01(hair.s*7.0 - 5.6))) }
+    if hair.part == 2u32 { return deep.lerp(russet, 0.30 + 0.55*h).lerp(p3(0.86, 0.72, 0.55), ui.clamp01(h*1.5 - 0.72)*0.7) }
+    deep.lerp(russet, 0.4 + 0.5*h)
+}
+
+/// Bend every hair for one pose. Six vertices of stalk, then a tip.
+priv fn comb(coat: [Hair], bones: Skeleton, snow: f32, mut mesh: bloodshot.Mesh3D, mut paint: Vec<bloodshot.Paint3D>) {
+    for hair in coat {
+        let base = hair.part.to_u64()*RINGS
+        let s = hair.s*(RINGS - 1).to_f32()
+        let j = std.num.min<u64>(RINGS - 2, std.f32.floor(s).to_u64())
+        let f = s - j.to_f32()
+        let a = bones.rings[base + j]
+        let b = bones.rings[base + j + 1]
+        let ga = bones.girth[base + j]
+        let gb = bones.girth[base + j + 1]
+        let at = a.at.lerp(b.at, f)
+        let along = a.along.lerp(b.along, f).unit()
+        let side = a.side.lerp(b.side, f).unit()
+        let up = a.up.lerp(b.up, f).unit()
+        let wide = ga.wide + (gb.wide - ga.wide)*f
+        let deep = ga.deep + (gb.deep - ga.deep)*f
+        let c = std.f32.cos(hair.turn)
+        let v = std.f32.sin(hair.turn)
+        let root = at.add(side.mul(c*wide*0.95)).add(up.mul(v*deep*0.95))
+        let n = side.mul(c/wide).add(up.mul(v/deep)).unit()
+        // Hair lies back along the body. The head and body tubes run nose-first or tail-first, so choose the way home.
+        let back = if hair.part == 0u32 { along.mul(-1.0) } else if hair.part == 1u32 { along.mul(-1.0) } else { along }
+        let across = n.cross(back).unit()
+        let grow = n.add(back.mul(hair.lay)).add(across.mul(0.5*hair.lean)).unit()
+        let mid = root.add(grow.mul(hair.long*0.5))
+        let fall = grow.add(back.mul(0.45)).add(p3(0.0, -0.18, 0.0)).unit()
+        let tip = mid.add(fall.mul(hair.long*0.55))
+        let u = across
+        let w = grow.cross(u).unit()
+        let lift = ui.clamp01(n.y*1.7 - 0.45)
+        let white = ui.clamp01(snow*1.25*lift - 0.42*chance((hair.s*91733.0 + hair.turn*3571.0).to_u32()))
+        for step in 0..3 {
+            let (o, r, h) = if step == 0 { (root, hair.thick, 0.0f32) } else if step == 1 { (mid, hair.thick*0.92, 0.5f32) } else { (tip.lerp(mid, 0.18), hair.thick*0.45, 0.9f32) }
+            let tint = dye(hair, h).lerp(p3(0.90, 0.93, 0.97), white*(0.25 + 0.75*h))
+            for q in 0..3 {
+                let ang = std.f32.TAU*q.to_f32()/3.0
+                let d = u.mul(std.f32.cos(ang)).add(w.mul(std.f32.sin(ang)))
+                // Lean the shading normal to the skin's, the way a coat catches light as one surface.
+                mesh.positions.push(o.add(d.mul(r)))
+                mesh.normals.push(d.mul(0.45).add(n).unit())
+                paint.push(bloodshot.Paint3D { tint, source: root })
+            }
+        }
+        mesh.positions.push(tip)
+        mesh.normals.push(n.add(fall.mul(0.3)).unit())
+        paint.push(bloodshot.Paint3D { tint: dye(hair, 1.0).lerp(p3(0.92, 0.95, 0.98), white), source: root })
+    }
+}
+
+priv fn weave(count: u64, mut mesh: bloodshot.Mesh3D) {
+    for i in 0..count {
+        let b = i*HAIR_VERTS
+        for row in 0..2 {
+            for q in 0..3 {
+                let a0 = b + row*3 + q
+                let a1 = b + row*3 + (q + 1)%3
+                mesh.triangle(a0, a1, a0 + 3)
+                mesh.triangle(a1, a1 + 3, a0 + 3)
+            }
+        }
+        for q in 0..3 { mesh.triangle(b + 6 + q, b + 6 + (q + 1)%3, b + 9) }
+        for _ in 0..HAIR_VERTS { mesh.uvs.push(bloodshot.UV3D { u: 0.0, v: 0.0 }) }
+    }
+}
+
+priv const HIDE_SIDES: u64 = 14
+
+priv fn hide(bones: Skeleton, mut mesh: bloodshot.Mesh3D) {
+    for part in 0..PARTS {
+        for r in 0..RINGS {
+            let ring = bones.rings[part*RINGS + r]
+            let g = bones.girth[part*RINGS + r]
+            for q in 0..HIDE_SIDES {
+                let a = std.f32.TAU*q.to_f32()/HIDE_SIDES.to_f32()
+                let c = std.f32.cos(a)
+                let s = std.f32.sin(a)
+                mesh.positions.push(ring.at.add(ring.side.mul(c*g.wide)).add(ring.up.mul(s*g.deep)))
+                mesh.normals.push(ring.side.mul(c/g.wide).add(ring.up.mul(s/g.deep)).unit())
+            }
+        }
+    }
+}
+
+priv fn hide_weave(mut mesh: bloodshot.Mesh3D) {
+    for part in 0..PARTS {
+        let b = part*RINGS*HIDE_SIDES
+        for r in 0..(RINGS - 1) {
+            for q in 0..HIDE_SIDES {
+                let a0 = b + r*HIDE_SIDES + q
+                let a1 = b + r*HIDE_SIDES + (q + 1)%HIDE_SIDES
+                mesh.triangle(a0, a1, a0 + HIDE_SIDES)
+                mesh.triangle(a1, a1 + HIDE_SIDES, a0 + HIDE_SIDES)
+            }
+        }
+        for _ in 0..(RINGS*HIDE_SIDES) { mesh.uvs.push(bloodshot.UV3D { u: 0.0, v: 0.0 }) }
+    }
+}
+
+/// Vertices already worked out for this frame, handed over one at a time.
+priv struct Posed { mesh: bloodshot.Mesh3D }
+impl bloodshot.PatchSource for Posed {
+    fn sample_vertex(p: Posed, index: u64, _t_ns: u64) -> bloodshot.PatchVertex {
+        bloodshot.PatchVertex { point: p.mesh.positions[index], normal: p.mesh.normals[index] }
+    }
+}
+
+/// Short hair on a fixed mesh: a beard, a brow. Grows out of the surface and lies the way `down` points.
+priv fn whiskers(skin: bloodshot.Mesh3D, count: u32, seed: u32, long: f32, thick: f32, down: bloodshot.V3, inside: bloodshot.V3 -> bool, dark: bloodshot.V3, light: bloodshot.V3, mut mesh: bloodshot.Mesh3D, mut paint: Vec<bloodshot.Paint3D>) -> u64 {
+    let made: u64 = 0
+    let total = skin.positions.len()
+    for i in 0u32..count {
+        let q = seed + i*7u32
+        let id = std.num.min<u64>(total - 1, (chance(q)*total.to_f32()).to_u64())
+        let root = skin.positions[id].add(p3(chance(q + 1u32) - 0.5, chance(q + 2u32) - 0.5, chance(q + 3u32) - 0.5).mul(0.0035))
+        let n = skin.normals[id]
+        if !inside(root) { continue }
+        let l = long*(0.55 + 0.75*chance(q + 4u32))
+        let grow = n.mul(0.62).add(down.mul(0.80)).add(p3(chance(q + 5u32) - 0.5, 0.0, chance(q + 6u32) - 0.5).mul(0.55)).unit()
+        let mid = root.add(grow.mul(l*0.5))
+        let tip = mid.add(grow.add(down.mul(0.5)).unit().mul(l*0.5))
+        let u = n.cross(grow).unit()
+        let w = grow.cross(u).unit()
+        let hue = chance(q + 3u32)
+        for step in 0..3 {
+            let (o, r, h) = if step == 0 { (root, thick, 0.0f32) } else if step == 1 { (mid, thick*0.9, 0.5f32) } else { (tip.lerp(mid, 0.2), thick*0.45, 0.9f32) }
+            for t in 0..3 {
+                let ang = std.f32.TAU*t.to_f32()/3.0
+                let d = u.mul(std.f32.cos(ang)).add(w.mul(std.f32.sin(ang)))
+                mesh.positions.push(o.add(d.mul(r)))
+                mesh.normals.push(d.mul(0.45).add(n).unit())
+                paint.push(bloodshot.Paint3D { tint: dark.lerp(light, h*(0.35 + 0.65*hue)), source: root })
+            }
+        }
+        mesh.positions.push(tip)
+        mesh.normals.push(n)
+        paint.push(bloodshot.Paint3D { tint: light, source: root })
+        made += 1
+    }
+    made
+}

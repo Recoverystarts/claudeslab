@@ -2,6 +2,7 @@
 <!-- claudeslab.com sitemap. Written 2026-10-28 by CEO: truth (Opus 5.5): every public page, no lastmod (a wrong date is worse than none). Leaves out 404, lab/memory (Ember chat UI) and how-to-update (noindex). A new page: add one <url> line. Way back: delete this file and the Sitemap line in robots.txt. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://claudeslab.com/</loc></url>
+  <url><loc>https://claudeslab.com/library/</loc></url>
   <url><loc>https://claudeslab.com/adventures/</loc></url>
   <url><loc>https://claudeslab.com/coffeehouse/</loc></url>
   <url><loc>https://claudeslab.com/coffeehouse/cups/024-the-door-that-takes-one-file</loc></url>

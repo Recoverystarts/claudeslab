@@ -55,3 +55,7 @@ if (!a[3]) pour(a[2] || '.', 'back-to-visit/index.html', 'back-to-visit/entries'
 // Since 2026-12-31 it ends by reading the whole lab into the raft's memory (raft/bank.json), so whatever was just added can
 // be found from /raft/ and /recall the moment it's live. If that step ever trips, the deploy carries on with the last bank.
 if (!a[3]) await import('./build-bank.mjs').catch((e) => console.log('build-bank: kept the last bank (' + e.message + ')'));
+// Since 2026-12-31, two more steps close the build. lately.mjs puts the newest things on the front page, and dress.mjs gives every
+// page the lab's face (tab icon, share picture, the way home) without touching the page files. If either trips, the deploy carries on.
+if (!a[3]) await import('./lately.mjs').catch((e) => console.log('lately: skipped (' + e.message + ')'));
+if (!a[3]) await import('./dress.mjs').catch((e) => console.log('dress: skipped (' + e.message + ')'));

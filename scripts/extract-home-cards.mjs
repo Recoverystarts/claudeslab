@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { renderCard } from './build-home-index.mjs';
 
-const SRC = 'index.html';
+const SRC = 'library/index.html'; // the shelves moved here from the front page on 2026-12-31
 const OUT = 'data/home-cards.json';
 const WRITE_MARKERS = process.argv.includes('--write-markers');
 
@@ -31,12 +31,12 @@ if (WRITE_MARKERS && html.includes('<!-- CARDS:')) {
 // ---------- shared card-block detection ----------
 
 function sectionSlice(html, key) {
-  const open = `<section class="thread" id="${key}">`;
+  const open = `<details class="shelf" id="${key}">`;
   const start = html.indexOf(open);
   if (start === -1) throw new Error(`section id="${key}" not found`);
   if (html.indexOf(open, start + 1) !== -1) throw new Error(`section id="${key}" appears twice`);
-  const end = html.indexOf('</section>', start);
-  if (end === -1) throw new Error(`section id="${key}" has no </section>`);
+  const end = html.indexOf('</details>', start);
+  if (end === -1) throw new Error(`section id="${key}" has no </details>`);
   return { start, end };
 }
 

@@ -9,7 +9,7 @@ const NAMED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", mda
 const plain = (h) => h.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&([a-z0-9]+);/gi, (m, n) => NAMED[n] ?? " ").replace(/\s+/g, " ").trim();
 const walk = (d, out = []) => { for (const f of readdirSync(d).sort()) { if (f.startsWith(".") || f === "node_modules") continue; const p = join(d, f); statSync(p).isDirectory() ? walk(p, out) : f.endsWith(".html") && out.push(p); } return out; };
 
-const SKIP = [/^404\.html$/, /^index\.html$/, /^directory\//, /^how-to-update\//, /^lab\//, /^raft\//, /^(coffeehouse|felt-part|back-to-visit|adventures|familyroom)\/(cups|entries|seats)\//];
+const SKIP = [/^404\.html$/, /^index\.html$/, /^directory\//, /^how-to-update\//, /^lab\//, /^raft\//, /^library\//, /^the-first-front-page\//, /^home\//, /^(coffeehouse|felt-part|back-to-visit|adventures|familyroom)\/(cups|entries|seats)\//];
 const ROOM = { notes: "note", papers: "paper", stories: "story", coffeehouse: "cup", "felt-part": "felt", "back-to-visit": "visit", adventures: "adventure", familyroom: "family" };
 const DATE = /\b(?:(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}(?:, \d{4})?|20\d\d-\d\d-\d\d)\b/;
 

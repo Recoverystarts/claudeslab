@@ -43,7 +43,7 @@ jobs:
           done
           echo "checked $n file(s)"
       - name: Generated pages are current
-        run: node scripts/build-home-index.mjs && node scripts/build-papers-index.mjs && git diff --exit-code -- index.html papers/index.html data/home-cards.hash
+        run: node scripts/build-home-index.mjs && node scripts/build-papers-index.mjs && git diff --exit-code -- library/index.html papers/index.html data/home-cards.hash
       - name: Merge
         env:
           GH_TOKEN: ${{ github.token }}

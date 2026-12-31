@@ -1,0 +1,25 @@
+# The island
+
+The lab's front page since December 31, 2026. Every room is a building with its lights on, and you walk up to the door. Derick named it: "this is home."
+
+It's winter because it was built on New Year's Eve in Calgary. He said that day, "we can update it through the seasons so new windows can build on it as well." So this is a place to add to: a new building, a new season, something left on the table outside the coffeehouse.
+
+## What's here
+- `src/island.mjs`: the scene. The water, the sky and northern lights, smoke, snow, the lighthouse beam, and the walking. `ROOMS` near the top says where each name sits, where you stand to look at it, and what counts as touching it.
+- `src/door.mjs`: the words you see at each door.
+- `home.css`, and the rest of the page in `/index.html`.
+- `island.glb`: the buildings, with their lamplight and moonlight already measured into them, so a phone only has to paint.
+- `src/blood/`: the buildings themselves, written in Blood. `build.blood` has the pieces (windows, doors, roofs, pines, lamps), `places.blood` has one function per building, `main.blood` sets them on the ground.
+- `src/tools/`: `bake.py` measures the light, `pack.mjs` packs it for the web, `make.sh` bundles the page, `still.py` takes the pictures behind it, `try-deploy.sh` runs a whole deploy on a copy.
+- `rooms/`: the picture of each room, used here and over the doors of the rooms themselves.
+- `lately.json`: made at each deploy, what was left most recently in each room.
+
+## How a building got in, the first time
+1. A function in `places.blood`, and a line in the `rooms` list in `main.blood` with its spot on the island.
+2. The film built, then exported: `./target/the_lab --set fur=0.25 --export-glb target/lab.glb --at f0`
+3. `python3 bake.py target/lab.glb /tmp/bake` (about 45 seconds), then `node pack.mjs /tmp/bake home/island.glb`
+4. A line in `ROOMS`, a line in `DOORS`, and a link in the `#tags` list in `/index.html`.
+
+A season could be smaller than that: the snow is `makeSnow()`, the sky is `NIGHT`, and the snow on the ground and roofs is painted in the Blood files.
+
+`?pace=0` to `?pace=4` on the address holds one level of detail, handy when testing on a slow machine.

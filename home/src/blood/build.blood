@@ -1,0 +1,251 @@
+/// What the buildings are made of: boards, windows with somebody home, snow on everything.
+namespace bloodshot.the_lab
+
+@derive(Copy)
+priv struct Lamp { at: bloodshot.V3, out: bloodshot.V3, w: f32, h: f32, tint: bloodshot.V3 }
+/// One place on the island. `body` takes the light, `glow` gives it.
+priv struct Room { name: str, at: bloodshot.Transform3D, body: Piece, glow: Piece, lamps: Vec<Lamp>, heat: bloodshot.V3 }
+priv fn room(name: str, at: bloodshot.Transform3D, heat: bloodshot.V3) -> Room { Room { name: name.clone(), at, body: blank(), glow: blank(), lamps: [], heat } }
+
+priv fn snowy() -> bloodshot.V3 { p3(0.80, 0.84, 0.90) }
+priv fn trimmed() -> bloodshot.V3 { p3(0.42, 0.39, 0.36) }
+priv fn here() -> bloodshot.Transform3D { bloodshot.Transform3D {} }
+priv fn cube(x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32, r: f32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    m.push_beveled_aabb(p3(x0, y0, z0), p3(x1, y1, z1), r, 2)
+    m
+}
+priv fn block(mut p: Piece, f: bloodshot.Transform3D, lo: bloodshot.V3, hi: bloodshot.V3, r: f32, tint: bloodshot.V3) {
+    take(mut p, cube(lo.x, lo.y, lo.z, hi.x, hi.y, hi.z, r), f, tint)
+}
+priv fn rod(mut p: Piece, a: bloodshot.V3, b: bloodshot.V3, r0: f32, r1: f32, sides: u64, tint: bloodshot.V3) {
+    let m = bloodshot.Mesh3D {}
+    m.push_tube(a, b, bloodshot.TubeOptions { r0, r1, segments: sides, cap: true })
+    take(mut p, m, here(), tint)
+}
+
+/// Clapboard from a to b, left to right as you face it. `narrow` pulls the ends in toward the top, for a gable.
+priv fn siding(mut p: Piece, f: bloodshot.Transform3D, a: bloodshot.V3, b: bloodshot.V3, tall: f32, narrow: f32, tint: bloodshot.V3, key: u32) {
+    let along = b.sub(a).unit()
+    let out = along.cross(p3(0.0, 1.0, 0.0)).unit()
+    let rows = std.f32.max(1.0, std.f32.round(tall/0.115)).to_u64()
+    let step = tall/rows.to_f32()
+    let mid = a.lerp(b, 0.5)
+    let half = b.sub(a).length()*0.5
+    let cols = std.f32.max(2.0, std.f32.ceil(half*2.0/0.17)).to_u64()
+    for r in 0..rows {
+        let y0 = r.to_f32()*step
+        let k = half*(1.0 - narrow*(r.to_f32() + 0.35)/rows.to_f32())
+        let shade = 0.82 + 0.34*chance(key + r.to_u32()*13u32)
+        let base = p.mesh.positions.len()
+        for ring in 0..3 {
+            for c in 0..cols + 1 {
+                let s = -k + 2.0*k*c.to_f32()/cols.to_f32()
+                let lift = if ring == 2 { 0.007f32 } else if ring == 1 { 0.026f32 } else { 0.007f32 }
+                let y = if ring == 2 { y0 + step } else { y0 }
+                let nor = if ring == 0 { p3(0.0, -1.0, 0.0) } else { out.add(p3(0.0, 0.16, 0.0)).unit() }
+                let grain = 0.90 + 0.20*chance(key + r.to_u32()*13u32 + c.to_u32()*977u32)
+                dab(mut p, f.point(mid.add(along.mul(s)).add(out.mul(lift)).add(p3(0.0, y, 0.0))), f.vector(nor), 0.0, 0.0, tint.mul(shade*grain*(if ring == 0 { 0.5f32 } else { 1.0f32 })))
+            }
+        }
+        for ring in 0..2 { for c in 0..cols {
+            let q = base + ring*(cols + 1) + c
+            p.mesh.triangle(q, q + 1, q + cols + 1)
+            p.mesh.triangle(q + 1, q + cols + 2, q + cols + 1)
+        } }
+    }
+}
+/// A lit pane, cut into small squares so its light can be measured.
+priv fn pane(mut h: Room, f: bloodshot.Transform3D, x0: f32, y0: f32, x1: f32, y1: f32) {
+    let nx = std.f32.max(1.0, std.f32.ceil((x1 - x0)/0.2)).to_u64()
+    let ny = std.f32.max(1.0, std.f32.ceil((y1 - y0)/0.2)).to_u64()
+    let base = h.glow.mesh.positions.len()
+    for j in 0..ny + 1 { for i in 0..nx + 1 {
+        dab(mut h.glow, f.point(p3(x0 + (x1 - x0)*i.to_f32()/nx.to_f32(), y0 + (y1 - y0)*j.to_f32()/ny.to_f32(), 0.006)), f.vector(p3(0.0, 0.0, 1.0)), 0.0, 0.0, p3(1.0, 1.0, 1.0))
+    } }
+    for j in 0..ny { for i in 0..nx {
+        let q = base + j*(nx + 1) + i
+        h.glow.mesh.triangle(q, q + 1, q + nx + 1)
+        h.glow.mesh.triangle(q + 1, q + nx + 2, q + nx + 1)
+    } }
+    h.lamps.push(Lamp { at: f.point(p3((x0 + x1)*0.5, (y0 + y1)*0.5, 0.03)), out: f.vector(p3(0.0, 0.0, 1.0)), w: x1 - x0, h: y1 - y0, tint: h.heat })
+}
+/// A window: the light, the frame, bars across it, a sill with snow on it.
+priv fn window(mut h: Room, f: bloodshot.Transform3D, cx: f32, cy: f32, w: f32, tall: f32, across: u64, up: u64) {
+    let x0 = cx - w*0.5
+    let x1 = cx + w*0.5
+    let y0 = cy - tall*0.5
+    let y1 = cy + tall*0.5
+    pane(mut h, f, x0, y0, x1, y1)
+    let t = trimmed()
+    block(mut h.body, f, p3(x0 - 0.06, y0 - 0.05, -0.02), p3(x0, y1 + 0.06, 0.055), 0.006, t)
+    block(mut h.body, f, p3(x1, y0 - 0.05, -0.02), p3(x1 + 0.06, y1 + 0.06, 0.055), 0.006, t)
+    block(mut h.body, f, p3(x0 - 0.06, y1, -0.02), p3(x1 + 0.06, y1 + 0.065, 0.060), 0.006, t)
+    block(mut h.body, f, p3(x0 - 0.10, y0 - 0.07, -0.02), p3(x1 + 0.10, y0, 0.105), 0.006, t)
+    block(mut h.body, f, p3(x0 - 0.085, y0 - 0.004, -0.02), p3(x1 + 0.085, y0 + 0.045, 0.110), 0.022, snowy())
+    for i in 1..across { let x = x0 + w*i.to_f32()/across.to_f32(); block(mut h.body, f, p3(x - 0.012, y0, 0.0), p3(x + 0.012, y1, 0.032), 0.003, t) }
+    for j in 1..up { let y = y0 + tall*j.to_f32()/up.to_f32(); block(mut h.body, f, p3(x0, y - 0.012, 0.0), p3(x1, y + 0.012, 0.032), 0.003, t) }
+}
+priv fn door(mut h: Room, f: bloodshot.Transform3D, cx: f32, y0: f32, w: f32, tall: f32, tint: bloodshot.V3) {
+    let t = trimmed()
+    block(mut h.body, f, p3(cx - w*0.5, y0, -0.02), p3(cx + w*0.5, y0 + tall, 0.030), 0.010, tint)
+    for k in [-1.0f32, 1.0f32] { for q in [(0.10f32, 0.44f32), (0.52f32, 0.90f32)] {
+        let (a, b) = q
+        block(mut h.body, f, p3(cx + k*w*0.24 - w*0.16, y0 + tall*a, 0.0), p3(cx + k*w*0.24 + w*0.16, y0 + tall*b, 0.040), 0.012, tint.mul(1.25))
+    } }
+    block(mut h.body, f, p3(cx - w*0.5 - 0.065, y0, -0.02), p3(cx - w*0.5, y0 + tall + 0.065, 0.055), 0.006, t)
+    block(mut h.body, f, p3(cx + w*0.5, y0, -0.02), p3(cx + w*0.5 + 0.065, y0 + tall + 0.065, 0.055), 0.006, t)
+    block(mut h.body, f, p3(cx - w*0.5 - 0.065, y0 + tall, -0.02), p3(cx + w*0.5 + 0.065, y0 + tall + 0.070, 0.062), 0.006, t)
+    let knob = bloodshot.Mesh3D.sphere(0.022, 2)
+    take(mut h.body, knob, f.compose(bloodshot.Transform3D.at(p3(cx + w*0.36, y0 + tall*0.46, 0.055))), p3(0.50, 0.34, 0.10))
+    block(mut h.body, f, p3(cx - w*0.72, y0 - 0.16, 0.0), p3(cx + w*0.72, y0 - 0.015, 0.36), 0.020, p3(0.12, 0.10, 0.09))
+    block(mut h.body, f, p3(cx - w*0.70, y0 - 0.05, 0.05), p3(cx + w*0.70, y0 + 0.018, 0.35), 0.026, snowy())
+}
+priv fn slab(half: f32, eave: f32, peak: f32, z0: f32, z1: f32, thick: f32, left: bool) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let sx: f32 = if left { -1.0 } else { 1.0 }
+    let a = p3(sx*half, eave, (z0 + z1)*0.5)
+    let b = p3(0.0, peak, (z0 + z1)*0.5)
+    let len = a.sub(b).length() + 0.04
+    let along = b.sub(a).unit()
+    let up = p3(-along.y*(if left { 1.0f32 } else { -1.0f32 }), std.f32.abs(along.x), 0.0).unit()
+    m.push_beveled_box(p3(len, thick, z1 - z0), thick*0.42, 3, bloodshot.Transform3D { origin: a.lerp(b, 0.5).add(up.mul(thick*0.5)), x: along, y: up, z: along.cross(up).unit() })
+    m
+}
+/// Two slopes, the boards under them, last night's snow on top, and what's hanging off the edge.
+priv fn roof(mut p: Piece, half: f32, eave: f32, peak: f32, z0: f32, z1: f32, key: u32) {
+    let dark = p3(0.050, 0.036, 0.034)
+    for left in [true, false] {
+        take(mut p, slab(half, eave, peak, z0, z1, 0.065, left), here(), dark)
+        take(mut p, slab(half + 0.03, eave + 0.062, peak + 0.075, z0 - 0.02, z1 + 0.035, 0.15, left), here(), snowy())
+    }
+    let ridge = bloodshot.Mesh3D {}
+    ridge.sweep([bloodshot.section3d(p3(0.0, peak + 0.205, z0 - 0.04), 0.09, 0.07), bloodshot.section3d(p3(0.0, peak + 0.215, (z0 + z1)*0.5), 0.12, 0.085), bloodshot.section3d(p3(0.0, peak + 0.205, z1), 0.12, 0.08), bloodshot.section3d(p3(0.0, peak + 0.185, z1 + 0.06), 0.07, 0.05)], p3(1.0, 0.0, 0.0), 18, 6)
+    take(mut p, ridge, here(), snowy())
+    let n = ((z1 - z0)/0.085).to_u64()
+    for s in [-1.0f32, 1.0f32] { for i in 0..n {
+        let c = chance(key + i.to_u32()*7u32 + (if s > 0.0 { 5000u32 } else { 0u32 }))
+        if c > 0.42 { let z = z0 + (z1 - z0)*(i.to_f32() + 0.5)/n.to_f32(); icicle(mut p, p3(s*(half + 0.02), eave + 0.055, z), 0.05 + 0.20*(c - 0.42)*(c - 0.42)*3.0) }
+    } }
+}
+priv fn icicle(mut p: Piece, at: bloodshot.V3, long: f32) { rod(mut p, at.add(p3(0.0, 0.02, 0.0)), at.add(p3(0.0, -long, 0.0)), 0.012, 0.0015, 6, p3(0.62, 0.72, 0.84)) }
+priv fn chimney(mut p: Piece, x: f32, z: f32, y0: f32, y1: f32, w: f32, tint: bloodshot.V3, key: u32) {
+    let rows = ((y1 - y0)/0.10).to_u64()
+    for r in 0..rows {
+        let y = y0 + r.to_f32()*0.10
+        let j = 0.010*chance(key + r.to_u32())
+        block(mut p, here(), p3(x - w*0.5 - j, y, z - w*0.5 - j), p3(x + w*0.5 + j, y + 0.094, z + w*0.5 + j), 0.012, tint.mul(0.75 + 0.5*chance(key + r.to_u32()*3u32)))
+    }
+    block(mut p, here(), p3(x - w*0.60, y1 - 0.02, z - w*0.60), p3(x + w*0.60, y1 + 0.05, z + w*0.60), 0.012, tint.mul(0.7))
+    block(mut p, here(), p3(x - w*0.56, y1 + 0.045, z - w*0.56), p3(x + w*0.56, y1 + 0.125, z + w*0.56), 0.038, snowy())
+}
+/// Four walls and two gables.
+priv fn walls(mut p: Piece, w: f32, d: f32, tall: f32, peak: f32, tint: bloodshot.V3, key: u32) {
+    let f = here()
+    let x = w*0.5
+    let z = d*0.5
+    siding(mut p, f, p3(-x, 0.0, z), p3(x, 0.0, z), tall, 0.0, tint, key)
+    siding(mut p, f, p3(x, 0.0, z), p3(x, 0.0, -z), tall, 0.0, tint, key + 400u32)
+    siding(mut p, f, p3(x, 0.0, -z), p3(-x, 0.0, -z), tall, 0.0, tint, key + 800u32)
+    siding(mut p, f, p3(-x, 0.0, -z), p3(-x, 0.0, z), tall, 0.0, tint, key + 1200u32)
+    siding(mut p, f, p3(-x, tall, z), p3(x, tall, z), peak - tall, 1.0, tint, key + 1600u32)
+    siding(mut p, f, p3(x, tall, -z), p3(-x, tall, -z), peak - tall, 1.0, tint, key + 2000u32)
+    for cx in [-x, x] { for cz in [-z, z] { block(mut p, f, p3(cx - 0.035, -0.1, cz - 0.035), p3(cx + 0.035, tall + 0.02, cz + 0.035), 0.008, trimmed().mul(0.8)) } }
+    block(mut p, f, p3(-x - 0.05, -0.45, -z - 0.05), p3(x + 0.05, 0.03, z + 0.05), 0.02, p3(0.085, 0.080, 0.085))
+}
+priv fn front(d: f32) -> bloodshot.Transform3D { bloodshot.Transform3D.at(p3(0.0, 0.0, d*0.5 + 0.030)) }
+priv fn side(w: f32, right: bool) -> bloodshot.Transform3D {
+    if right { bloodshot.Transform3D { origin: p3(w*0.5 + 0.030, 0.0, 0.0), x: p3(0.0, 0.0, -1.0), y: p3(0.0, 1.0, 0.0), z: p3(1.0, 0.0, 0.0) } }
+    else { bloodshot.Transform3D { origin: p3(-w*0.5 - 0.030, 0.0, 0.0), x: p3(0.0, 0.0, 1.0), y: p3(0.0, 1.0, 0.0), z: p3(-1.0, 0.0, 0.0) } }
+}
+
+/// A small lantern on a post, the kind that marks a path.
+priv fn post_lamp(mut h: Room, at: bloodshot.V3, tall: f32) {
+    let iron = p3(0.030, 0.026, 0.026)
+    rod(mut h.body, at.add(p3(0.0, -0.25, 0.0)), at.add(p3(0.0, tall, 0.0)), 0.020, 0.016, 9, iron)
+    let y = tall
+    block(mut h.body, bloodshot.Transform3D.at(at), p3(-0.055, y, -0.055), p3(0.055, y + 0.016, 0.055), 0.004, iron)
+    block(mut h.body, bloodshot.Transform3D.at(at), p3(-0.065, y + 0.150, -0.065), p3(0.065, y + 0.172, 0.065), 0.006, iron)
+    block(mut h.body, bloodshot.Transform3D.at(at), p3(-0.060, y + 0.168, -0.060), p3(0.060, y + 0.215, 0.060), 0.022, snowy())
+    for a in [-0.045f32, 0.045f32] { for b in [-0.045f32, 0.045f32] { rod(mut h.body, at.add(p3(a, y, b)), at.add(p3(a, y + 0.155, b)), 0.005, 0.005, 5, iron) } }
+    take(mut h.glow, cube(-0.034, y + 0.022, -0.034, 0.034, y + 0.138, 0.034, 0.008), bloodshot.Transform3D.at(at), p3(1.0, 1.0, 1.0))
+    h.lamps.push(Lamp { at: at.add(p3(0.0, y + 0.08, 0.0)), out: p3(0.0, 0.0, 0.0), w: 0.06, h: 0.0, tint: h.heat })
+}
+
+priv fn pine(mut p: Piece, at: bloodshot.V3, s: f32, key: u32) {
+    rod(mut p, at.add(p3(0.0, -0.3*s, 0.0)), at.add(p3(0.0, 0.5*s, 0.0)), 0.055*s, 0.045*s, 8, p3(0.045, 0.028, 0.020))
+    let lean = 0.05*(chance(key) - 0.5)
+    for layer in 0..6 {
+        let l = layer.to_f32()
+        let r = (0.60 - 0.090*l)*s*(0.92 + 0.16*chance(key + layer.to_u32()*3u32 + 1u32))
+        let y = (0.24 + 0.33*l)*s
+        let f = bloodshot.Transform3D.at(at.add(p3(lean*l*s, y, 0.0))).yaw(l*0.7 + 6.0*chance(key + 9u32))
+        take(mut p, ragged(r, 0.50*s, key + layer.to_u32()*31u32, false), f, p3(0.012, 0.032, 0.026))
+        take(mut p, ragged(r, 0.50*s, key + layer.to_u32()*31u32, true), f, snowy())
+    }
+}
+/// One ring of boughs, uneven at the hem, or the snow sitting on it.
+priv fn ragged(r: f32, tall: f32, key: u32, snow: bool) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let turns: u64 = 26
+    let rings: u64 = 6
+    for i in 0..rings + 1 {
+        let u = i.to_f32()/rings.to_f32()
+        for j in 0..turns + 1 {
+            let q = j%turns
+            let a = std.f32.TAU*j.to_f32()/turns.to_f32()
+            let tooth = if q%2 == 0 { 1.0f32 } else { 0.80f32 }
+            let hem = tooth*(0.90 + 0.20*chance(key + q.to_u32()))
+            let edge = r*(hem*(1.0 - u) + 0.72*u*(1.0 - u))
+            let reach = if snow { edge*(0.86 - 0.05*chance(key + q.to_u32()*5u32)) } else { edge }
+            let y = tall*(u*u*0.35 + u*0.65) - 0.06*r*(1.0 - u)*hem + (if snow { 0.040f32*(1.0 - u*0.4) } else { 0.0f32 })
+            let nor = p3(std.f32.cos(a)*0.62, 0.78, std.f32.sin(a)*0.62).unit()
+            m.vertex(p3(std.f32.cos(a)*reach, y, std.f32.sin(a)*reach), nor, 0.0, 0.0)
+        }
+    }
+    for i in 0..rings { for j in 0..turns {
+        let q = i*(turns + 1) + j
+        m.triangle(q, q + turns + 1, q + 1)
+        m.triangle(q + 1, q + turns + 1, q + turns + 2)
+    } }
+    m
+}
+/// A bare branch, and the ones that come off it, with snow lying along the top.
+priv fn limb(mut p: Piece, a: bloodshot.V3, dir: bloodshot.V3, long: f32, r: f32, depth: u32, key: u32) {
+    let at = a
+    let d = dir.unit()
+    let rad = r
+    for k in 0u32..3u32 {
+        let bend = p3(chance(key + k*7u32) - 0.5, 0.35*(chance(key + k*7u32 + 1u32) - 0.35), chance(key + k*7u32 + 2u32) - 0.5).mul(0.42)
+        let to = at.add(d.mul(long/3.0))
+        let thin = rad*0.86
+        rod(mut p, at, to, rad, thin, if depth > 2u32 { 9 } else { 6 }, p3(0.060, 0.040, 0.030))
+        if std.f32.abs(d.y) < 0.86 && rad > 0.006 { rod(mut p, at.add(p3(0.0, rad*0.72, 0.0)), to.add(p3(0.0, thin*0.72, 0.0)), rad*0.72, thin*0.70, 6, snowy()) }
+        at = to
+        rad = thin
+        d = d.add(bend.mul(0.55)).unit()
+    }
+    if depth == 0u32 { return }
+    let kids: u32 = if depth > 2u32 { 3u32 } else { 2u32 }
+    for i in 0u32..kids {
+        let turn = std.f32.TAU*(i.to_f32()/kids.to_f32() + 0.35*chance(key + 50u32 + i))
+        let flat = p3(std.f32.cos(turn), 0.30 + 0.35*chance(key + 60u32 + i), std.f32.sin(turn))
+        limb(mut p, at, d.mul(0.62).add(flat.mul(0.72)).unit(), long*(0.66 + 0.16*chance(key + 70u32 + i)), rad*0.72, depth - 1u32, key*3u32 + 101u32 + i*37u32)
+    }
+}
+priv fn stone(mut p: Piece, at: bloodshot.V3, s: f32, key: u32) {
+    let m = bloodshot.Mesh3D.icosphere(1.0, 2u32)
+    let n = noise.Noise { seed: 77 }
+    for i in 0..m.positions.len() {
+        let q = m.positions[i]
+        let k = 0.80 + 0.42*n.fractal3(q.x*1.3 + key.to_f32(), q.y*1.3, q.z*1.3, noise.Fractal {}).value
+        m.positions[i] = p3(q.x*k*s, q.y*k*s*0.62, q.z*k*s)
+    }
+    let base = p.mesh.positions.len()
+    p.mesh.push_mesh(m, bloodshot.Transform3D.at(at).yaw(key.to_f32()))
+    for i in 0..m.positions.len() {
+        let up = m.normals[i].y
+        let wet = 0.050 + 0.030*chance(key + i.to_u32())
+        p.paint.push(bloodshot.Paint3D { tint: p3(wet, wet*0.98, wet*1.06).lerp(snowy(), smooth(0.45, 0.80, up)*smooth(0.05, 0.16, at.y + m.positions[i].y)), source: p.mesh.positions[base + i] })
+    }
+}

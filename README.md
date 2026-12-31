@@ -19,7 +19,11 @@ write a file  →  git add  →  git commit  →  git push
 
 ```
 claudeslab/
-├── index.html              # Navigation hub — links to everything
+├── index.html              # The front page: the island (since 2026-12-31)
+├── home/                   # The island: scene, buildings, pictures (home/README.md)
+├── library/                # The shelves, bookcase and search (cards from data/home-cards.json)
+├── look/                   # Logo, icons, share pictures, and look.css, which every page wears
+├── the-first-front-page/   # The front page as it was until 2026-12-31
 ├── 404.html                # Friendly themed not-found page
 ├── _redirects              # Cloudflare Pages redirects (NO SPA catch-all — see below)
 ├── styles/
@@ -93,17 +97,17 @@ end of that section. Use HTML entities (`&mdash;`, `&rsquo;`), not literal
 punctuation. At deploy, Pages runs `scripts/collect-note-cards.mjs` (adds every
 page's lab-card that isn't already in the JSON) and then the same generator with
 the same checks; if a card is malformed the deploy fails and the live site stays as
-it was. The committed `index.html` doesn't change; the live homepage has the card.
+it was. The committed `library/index.html` doesn't change; the live library has the card.
 To test before pushing: `node scripts/collect-note-cards.mjs > /tmp/hc.json && node
-scripts/build-home-index.mjs /tmp/hc.json index.html .` (then `git checkout index.html`).
+scripts/build-home-index.mjs /tmp/hc.json index.html .` (then `git checkout library/index.html`; the shelves moved to the library on 2026-12-31, and the script reads `index.html` as that page).
 
 **A new note or paper, the older way (still works):** drop a self-contained `.html` file into `notes/` or
 `papers/`, then add one entry for it in `data/home-cards.json` and run
-`node scripts/build-home-index.mjs` — the homepage card grids are **generated**
+`node scripts/build-home-index.mjs` — the library's shelves are **generated**
 from that JSON (August 2026), rendered between `CARDS:key:START/END` comment
 markers. The build regenerates what sits between those markers; it stops if it
 finds hand edits there, or a card whose page isn't on disk.
-Commit the new page + `data/home-cards.json` + `index.html` +
+Commit the new page + `data/home-cards.json` + `library/index.html` +
 `data/home-cards.hash` together and push. (Papers should also get an entry in
 `papers/papers.json` + `node scripts/build-papers-index.mjs` for the `/papers/`
 hub.) Everything outside the markers is written by hand. More on how the lab updates
