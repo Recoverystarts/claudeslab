@@ -20,7 +20,7 @@ const ROOMS = {
   stories:     { tag: [6.0, 4.45, 1.15], eye: [4.5, 2.1, 8.2], aim: [6.0, 2.75, 1.2], box: [[4.9, 0.4, 0.2], [7.1, 4.3, 2.6]] },
   doorway:     { tag: [7.95, 2.72, 0.75], eye: [6.1, 1.35, 6.4], aim: [7.75, 1.5, 0.75], box: [[7.2, 0.3, 0.2], [8.7, 2.6, 1.5]] },
   raft:        { tag: [3.75, 1.35, 6.9], eye: [5.4, 2.1, 12.6], aim: [2.0, 1.05, 6.4], box: [[0.7, 0, 5.2], [4.0, 2.4, 8.0]] },
-  dock:        { tag: [0.52, 2.18, 4.35], eye: [-1.7, 1.75, 9.6], aim: [0.25, 1.35, 4.2], box: [[-0.2, 0.3, 4.0], [1.3, 2.1, 4.8]] },
+  dock:        { tag: [0.52, 2.18, 4.35], eye: [-0.45, 1.7, 9.3], aim: [0.45, 1.35, 4.2], box: [[-0.2, 0.3, 4.0], [1.3, 2.1, 4.8]] },
   mailbox:     { tag: [-2.05, 1.92, 4.35], eye: [-0.9, 1.5, 7.7], aim: [-2.05, 1.1, 4.35], box: [[-2.5, 0.2, 3.9], [-1.6, 1.9, 4.9]] },
 };
 const ORDER = ["dock", "raft", "coffeehouse", "familyroom", "library", "ember", "observatory", "stories", "doorway", "lighthouse"];
@@ -112,7 +112,7 @@ function makeWater() {
 
 /* ── the island, already lit ── */
 const LIT_V = `attribute vec4 color_1; varying vec3 vW,vC; varying float vZ; void main(){ vW=color.rgb*color.rgb*2.2; vC=color_1.rgb*color_1.rgb*.62; vec4 p=modelViewMatrix*vec4(position,1.); vZ=-p.z; gl_Position=projectionMatrix*p; }`;
-const LIT_F = `uniform float uWarm,uBeat; varying vec3 vW,vC; varying float vZ; void main(){ vec3 c=vW*uWarm*uBeat+vC*1.10; c=mix(c,vec3(.0165,.0315,.0790)*.8,smoothstep(26.,70.,vZ)*.5); gl_FragColor=vec4(c,1.);
+const LIT_F = `uniform float uWarm,uBeat; varying vec3 vW,vC; varying float vZ; void main(){ vec3 c=vW*uWarm*uBeat+vC*1.10; c+=vec3(.0040,.0070,.0165)*(1.-smoothstep(0.,.030,c.b+c.r)); c=mix(c,vec3(.0165,.0315,.0790)*.8,smoothstep(26.,70.,vZ)*.5); gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -133,7 +133,21 @@ async function makeIsland() {
     } else mesh.material = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, uniforms: { uWarm: w, uBeat: beat }, vertexShader: LIT_V.replace("attribute vec4 color_1", "attribute vec4 color_1"), fragmentShader: LIT_F });
     mesh.frustumCulled = false; parts[name] = node; (room === "raft" ? raft : group).add(node);
   }
-  group.add((glows = makeGlows(lamps))); return group;
+  group.add((glows = makeGlows(lamps)), makeSigns()); return group;
+}
+// The words on the signpost where the dock meets the snow: what it says, how high, which way it's turned, and which side it points to.
+const SIGNS = [["Library", 1.12, 0.34, 1], ["Coffeehouse", 0.88, -0.42, -1], ["The raft", 0.64, 0.1, 1]];
+function makeSigns() {
+  const g = new THREE.Group(), light = (warmth.dock ||= { value: 1, want: 1 });
+  SIGNS.forEach(([word, y, turn, way]) => {
+    const c = document.createElement("canvas"); c.width = 528; c.height = 131; const x = c.getContext("2d"), t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+    const write = () => { x.clearRect(0, 0, 528, 131); x.fillStyle = "#fff"; x.font = `500 ${word.length > 8 ? 75 : 86}px "Crimson Pro", Georgia, serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(word, 264, 75); t.needsUpdate = true; }; write(); document.fonts?.load('500 40px "Crimson Pro"').then(write).catch(() => {});
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.164), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { m: { value: t }, w: light }, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+      fragmentShader: `uniform sampler2D m; uniform float w; varying vec2 u; void main(){ gl_FragColor=vec4(vec3(.085,.115,.205)+w*vec3(.26,.165,.085),texture2D(m,u).a*.94);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` })), h = new THREE.Group(); h.position.set(0.52, 0.3191 + y, 4.35); h.rotation.y = turn; m.position.set(way * 0.19, -0.004, 0.0668); h.add(m); g.add(h);
+  }); return g;
 }
 let soft; function softDot() { if (soft) return soft; const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); [[0, 1], [0.08, 0.60], [0.2, 0.25], [0.45, 0.07], [0.75, 0.013], [1, 0]].forEach(([s, a]) => g.addColorStop(s, `rgba(255,255,255,${a})`)); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return (soft = new THREE.CanvasTexture(c)); }
 function makeGlows(lamps) {

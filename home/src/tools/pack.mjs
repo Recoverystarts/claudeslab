@@ -5,11 +5,13 @@ await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.
 const [,,dir,out]=process.argv, meta=JSON.parse(fs.readFileSync(dir+'/meta.json')); const doc=new Document(), buf=doc.createBuffer(), scene=doc.createScene();
 const f32=(n)=>{const b=fs.readFileSync(`${dir}/${n}`);return new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))}, u32=(n)=>{const b=fs.readFileSync(`${dir}/${n}`);return new Uint32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))};
 // How much of each to keep, and how much a change in the light counts against losing a corner.
-const keep={land:.62,woods:.50,coffeehouse:.55,library:.42,lighthouse:.50,familyroom:.42,ember:.30,stories:.46,observatory:.6,doorway:.8,dock:.55,mailbox:.8,raft:.13};
+const keep={land:.62,woods:.50,coffeehouse:.55,library:.42,lighthouse:.50,familyroom:.42,ember:.30,stories:.46,observatory:.6,doorway:.8,dock:.55,mailbox:.8,raft:.20};
 const WARM=2.2, COOL=.62, enc=(x,m)=>Math.round(255*Math.sqrt(Math.min(1,Math.max(0,x)/m)));   // light is stored as its square root, so the dark parts stay smooth
 const mat=doc.createMaterial('light'), gm=doc.createMaterial('glow'); let all=0;
 for(const [name,m] of Object.entries(meta)){
-  let pos=f32(name+'.pos'), idx=u32(name+'.idx'); const glow=name.startsWith('glow_');
+  let pos=f32(name+'.pos'), idx=u32(name+'.idx');
+  if(name==='woods'){ const k=[]; for(let i=0;i<idx.length;i+=3){ const x=(pos[idx[i]*3]+pos[idx[i+1]*3]+pos[idx[i+2]*3])/3, z=(pos[idx[i]*3+2]+pos[idx[i+1]*3+2]+pos[idx[i+2]*3+2])/3; if(Math.hypot(x+3.35,z-2.25)>.62) k.push(idx[i],idx[i+1],idx[i+2]); } idx=new Uint32Array(k); } // the pine that grew through the porch
+  const glow=name.startsWith('glow_');
   if(!glow){ const warm=f32(name+'.warm'), cool=f32(name+'.cool'), n=pos.length/3, at=new Float32Array(n*6);
     for(let i=0;i<n;i++) for(let k=0;k<3;k++){ at[i*6+k]=Math.sqrt(Math.min(1,warm[i*3+k]/WARM)); at[i*6+3+k]=Math.sqrt(Math.min(1,cool[i*3+k]/COOL)); }
     // join corners that sit in the same place with nearly the same light
