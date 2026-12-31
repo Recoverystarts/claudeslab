@@ -4,6 +4,7 @@
 // The look itself is look/look.css. The pictures are look/share-*.jpg.
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
+import { createHash } from "node:crypto";
 const root = process.argv[2] && !process.argv[2].endsWith(".mjs") ? process.argv[2] : ".";
 const walk = (d, out = []) => { for (const f of readdirSync(d)) { if (f.startsWith(".") || f === "node_modules") continue; const p = join(d, f); statSync(p).isDirectory() ? walk(p, out) : f.endsWith(".html") && out.push(p); } return out; };
 const attr = (s) => s.replace(/\s+/g, " ").trim().replace(/"/g, "&quot;");
@@ -13,6 +14,9 @@ const BAR = `<div class="lab-bar" data-nosnippet><a class="lab-mark" href="/"><i
 const FONT = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&display=swap" rel="stylesheet">`;
 // The rooms with a picture over the door: page, picture, and how far down the picture the middle sits.
 const DOOR = { "coffeehouse/index.html": ["coffeehouse", 46], "familyroom/index.html": ["familyroom", 50], "stories/index.html": ["stories", 40], "adventures/index.html": ["observatory", 46], "lab/memory/index.html": ["ember", 56], "back-to-visit/index.html": ["doorway", 50], "notes/the-felt-part.html": ["lighthouse-wide", 30] };
+// Browsers keep scripts, styles and pictures for four hours. A fingerprint on the address means a changed one is fetched right away.
+const marks = new Map(), mark = (u) => { if (!marks.has(u)) { const p = join(root, u); marks.set(u, existsSync(p) ? u + "?v=" + createHash("sha256").update(readFileSync(p)).digest("hex").slice(0, 8) : u); } return marks.get(u); };
+const stamp = (t) => t.replace(/\b(src|href|srcset)="(\/(?:home|look|library|raft|styles)\/[^"?#\s]+\.(?:js|mjs|css|jpg|svg|glb))"/g, (_, k, u) => `${k}="${mark(u)}"`);
 let n = 0;
 for (const p of walk(root)) {
   const f = relative(root, p).replace(/\\/g, "/"); let t = readFileSync(p, "utf8");
@@ -34,6 +38,6 @@ for (const p of walk(root)) {
   if (!own) t = t.replace(/<body[^>]*>/i, (m) => m + "\n" + BAR + over);
   // Ember's chat box takes the focus when her page opens, which scrolls past her picture. Start at the top.
   if (f === "lab/memory/index.html") t = t.replace(/<\/body>/i, () => `<script>addEventListener("load",function(){setTimeout(function(){scrollTo(0,0)},80)})</script>\n</body>`);
-  writeFileSync(p, t); n++;
+  writeFileSync(p, stamp(t)); n++;
 }
 console.log(`dress: ${n} page(s) dressed`);

@@ -122,7 +122,7 @@ const GLOW_F = `uniform vec3 uHeat; uniform float uWarm,uBeat; void main(){ gl_F
 }`;
 const beat = { value: 1 };
 async function makeIsland() {
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/home/island.glb"), group = new THREE.Group(), lamps = [];
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync($("#glb")?.href || "/home/island.glb"), group = new THREE.Group(), lamps = [];
   raft = new THREE.Group(); group.add(raft);
   for (const node of [...gltf.scene.children]) {
     const name = node.name, room = name.replace("glow_", ""), w = (warmth[room] ||= { value: 1, want: 1 }), mesh = node.isMesh ? node : node.children[0];
