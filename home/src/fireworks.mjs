@@ -63,6 +63,7 @@ export function makeFireworks({ sparks = 130, bends = 5, slots: SLOTS = 12, dot 
 export function makeShow(seed = 7, tall = false) {
   let s = seed, next = 0, n = 0; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647), list = [], names = Object.keys(COLOURS);
   return (t, busy) => {
+    if (!(busy > 0)) { next = 0; while (list.length && list[0].t0 < t - 7) list.shift(); return list; } // nothing new goes up; what's in the sky finishes
     while (next < t + 2) {
       if (!next) next = t + RISE + 0.1;
       const side = n % 2 ? 1 : -1, far = -15 - 11 * r(), wide = tall ? 2 + 7 * r() : 4 + 13 * r(), c = names[Math.floor(r() * names.length)], c2 = names[Math.floor(r() * names.length)], q = r();

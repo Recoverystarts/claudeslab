@@ -268,7 +268,7 @@ function frame(now) {
   M.makeTranslation(2.35, 0.1 + y * 1.4, 6.55).multiply(R.makeRotationFromEuler(E.set(-tz * 1.6, 0, tx * 1.6))).multiply(B.makeTranslation(-2.35, -0.1, -6.55)); M.decompose(raft.position, raft.quaternion, raft.scale);
   const u = water.material.uniforms; u.uT.value = t; u.uEye.value.copy(camera.position); sky.material.uniforms.uT.value = t; stars.material.uniforms.uT.value = t; snow.material.uniforms.uT.value = t; smoke.material.uniforms.uT.value = t;
   beam.rotation.y = -t * 0.30 + 0.6; const s = size.h * size.r / (2 * Math.tan(camera.fov * Math.PI / 360)); for (const m of [glows, snow, smoke]) m.material.uniforms.uS.value = s;
-  if (fire) { fire.see(size.w * size.r, size.h * size.r, s); const k = year.busy(); lift += ((k ? 1 : 0) - lift) * Math.min(1, still ? 1 : dt * 0.5); if (still) fire.show(k ? HELD : [], 1.1); else if (k || fire.visible) fire.show(show(t, k || 0.001), t); skylight.value.copy(fire.glow).multiplyScalar(still ? 0.8 : 1.5); }
+  if (fire) { fire.see(size.w * size.r, size.h * size.r, s); const k = year.busy(); lift += ((k ? 1 : 0) - lift) * Math.min(1, still ? 1 : dt * 0.5); if (still) fire.show(k ? HELD : [], 1.1); else if (k || fire.visible) fire.show(show(t, k), t); skylight.value.copy(fire.glow).multiplyScalar(still ? 0.8 : 1.5); }
   renderer.render(scene, camera); placeTags();
 }
 const M = new THREE.Matrix4(), R = new THREE.Matrix4(), B = new THREE.Matrix4(), E = new THREE.Euler();

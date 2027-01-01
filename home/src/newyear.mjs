@@ -11,8 +11,9 @@ export function since() {
 }
 // How busy the sky is, 0 to 1. All of it at midnight, all of it again for the first while of any visit that day, and one now and then after that.
 export function busy() {
-  const s = since(); if (s === null || s < 0) return 0; const here = (performance.now() - opened) / 1000;
-  return s < 100 ? 1 : s < 900 ? 0.75 : here < 50 ? 0.7 : 0.16;
+  const s = since(); if (s === null || s < -1.5) return 0; // the first one is on its way up already, so it opens on the stroke
+  const here = (performance.now() - opened) / 1000;
+  return s < 14 ? 1.7 : s < 100 ? 1 : s < 900 ? 0.75 : here < 50 ? 0.7 : 0.16;
 }
 
 const box = document.querySelector(".hello"), h = box?.querySelector("h1"), p = box?.querySelector("p");
