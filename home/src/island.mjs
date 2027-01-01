@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
+import { makeFireworks, makeShow, COLOURS } from "./fireworks.mjs";
+import * as year from "./newyear.mjs";
 
 const $ = (s) => document.querySelector(s), root = document.documentElement;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches, coarse = matchMedia("(pointer: coarse)").matches;
@@ -30,7 +32,7 @@ const TIERS = [{ r: 1.75, mirror: 1024, every: 1 }, { r: 1.35, mirror: 768, ever
 const held = new URLSearchParams(location.search).get("pace"); // ?pace=3 holds one pace, handy when testing
 let tier = held ? +held : coarse ? 1 : 0, pace = TIERS[tier];
 
-let renderer, scene, camera, water, stars, sky, beam, snow, smoke, glows, raft, clock = 0, last = 0, at = null, ready = false;
+let renderer, scene, camera, water, stars, sky, beam, snow, smoke, glows, raft, fire, show, lift = 0, clock = 0, last = 0, at = null, ready = false;
 const parts = {}, warmth = {};
 const cam = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 36, sx: 0, sy: 0 }, from = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 36, sx: 0, sy: 0 };
 let walk = 1, walkFor = 1.6, slide = 0, slideTo = 0, nod = 0, nodTo = 0, touched = 0;
@@ -112,7 +114,7 @@ function makeWater() {
 
 /* ── the island, already lit ── */
 const LIT_V = `attribute vec4 color_1; varying vec3 vW,vC; varying float vZ; void main(){ vW=color.rgb*color.rgb*2.2; vC=color_1.rgb*color_1.rgb*.62; vec4 p=modelViewMatrix*vec4(position,1.); vZ=-p.z; gl_Position=projectionMatrix*p; }`;
-const LIT_F = `uniform float uWarm,uBeat; varying vec3 vW,vC; varying float vZ; void main(){ vec3 c=vW*uWarm*uBeat+vC*1.10; c+=vec3(.0040,.0070,.0165)*(1.-smoothstep(0.,.030,c.b+c.r)); c=mix(c,vec3(.0165,.0315,.0790)*.8,smoothstep(26.,70.,vZ)*.5); gl_FragColor=vec4(c,1.);
+const LIT_F = `uniform float uWarm,uBeat; uniform vec3 uSky; varying vec3 vW,vC; varying float vZ; void main(){ vec3 c=vW*uWarm*uBeat+vC*(1.10+uSky); c+=vec3(.0040,.0070,.0165)*(1.-smoothstep(0.,.030,c.b+c.r)); c=mix(c,vec3(.0165,.0315,.0790)*.8,smoothstep(26.,70.,vZ)*.5); gl_FragColor=vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -120,7 +122,7 @@ const GLOW_F = `uniform vec3 uHeat; uniform float uWarm,uBeat; void main(){ gl_F
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-const beat = { value: 1 };
+const beat = { value: 1 }, skylight = { value: new THREE.Vector3() };
 async function makeIsland() {
   const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync($("#glb")?.href || "/home/island.glb"), group = new THREE.Group(), lamps = [];
   raft = new THREE.Group(); group.add(raft);
@@ -130,7 +132,7 @@ async function makeIsland() {
       const heat = new THREE.Vector3(...node.userData.heat).multiplyScalar(room === "raft" ? 5 : 1.25);
       mesh.material = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uHeat: { value: heat }, uWarm: w, uBeat: beat }, vertexShader: "void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: GLOW_F });
       for (const [x, y, z, s] of node.userData.lamps) lamps.push([x, y, z, room === "raft" ? 0.6 : Math.max(0.16, s) * (room === "lighthouse" && y > 5 ? 1.7 : 1), ...node.userData.heat, room]);
-    } else mesh.material = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, uniforms: { uWarm: w, uBeat: beat }, vertexShader: LIT_V.replace("attribute vec4 color_1", "attribute vec4 color_1"), fragmentShader: LIT_F });
+    } else mesh.material = new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, uniforms: { uWarm: w, uBeat: beat, uSky: skylight }, vertexShader: LIT_V.replace("attribute vec4 color_1", "attribute vec4 color_1"), fragmentShader: LIT_F });
     mesh.frustumCulled = false; parts[name] = node; (room === "raft" ? raft : group).add(node);
   }
   group.add((glows = makeGlows(lamps)), makeSigns()); return group;
@@ -186,8 +188,8 @@ function makeSnow() {
 
 /* ── where you're standing ── */
 function home(into) {
-  if (tall()) { into.eye.set(slide * 6.2 + 0.4, 3.5 + nod, 19.5); into.aim.set(slide * 6.2, 2.15 + nod * 0.4, 0); into.fov = 46; into.sx = 0; into.sy = 0.135; }
-  else { const wide = innerWidth / innerHeight, k = wide < 1.45 ? 1.45 / wide : 1; into.eye.set(slide * 5.2 + 0.5, 3.45 + nod, 20.6 * k); into.aim.set(slide * 1.0 + 0.1, 2.65 + nod * 0.25, 0); into.fov = 36; into.sx = 0; into.sy = 0.055; }
+  if (tall()) { into.eye.set(slide * 6.2 + 0.4, 3.5 + nod, 19.5); into.aim.set(slide * 6.2, 2.15 + nod * 0.4, 0); into.fov = 46; into.sx = 0; into.sy = 0.135 - 0.045 * lift; }
+  else { const wide = innerWidth / innerHeight, k = wide < 1.45 ? 1.45 / wide : 1; into.eye.set(slide * 5.2 + 0.5, 3.45 + nod, 20.6 * k); into.aim.set(slide * 1.0 + 0.1, 2.65 + nod * 0.25, 0); into.fov = 36; into.sx = 0; into.sy = 0.055 - 0.065 * lift; }
   return into;
 }
 function door(name, into) {
@@ -266,15 +268,20 @@ function frame(now) {
   M.makeTranslation(2.35, 0.1 + y * 1.4, 6.55).multiply(R.makeRotationFromEuler(E.set(-tz * 1.6, 0, tx * 1.6))).multiply(B.makeTranslation(-2.35, -0.1, -6.55)); M.decompose(raft.position, raft.quaternion, raft.scale);
   const u = water.material.uniforms; u.uT.value = t; u.uEye.value.copy(camera.position); sky.material.uniforms.uT.value = t; stars.material.uniforms.uT.value = t; snow.material.uniforms.uT.value = t; smoke.material.uniforms.uT.value = t;
   beam.rotation.y = -t * 0.30 + 0.6; const s = size.h * size.r / (2 * Math.tan(camera.fov * Math.PI / 360)); for (const m of [glows, snow, smoke]) m.material.uniforms.uS.value = s;
+  if (fire) { fire.see(size.w * size.r, size.h * size.r, s); const k = year.busy(); lift += ((k ? 1 : 0) - lift) * Math.min(1, still ? 1 : dt * 0.5); if (still) fire.show(k ? HELD : [], 1.1); else if (k || fire.visible) fire.show(show(t, k || 0.001), t); skylight.value.copy(fire.glow).multiplyScalar(still ? 0.8 : 1.5); }
   renderer.render(scene, camera); placeTags();
 }
 const M = new THREE.Matrix4(), R = new THREE.Matrix4(), B = new THREE.Matrix4(), E = new THREE.Euler();
+
+// For anyone who's asked for less motion, three of them, held open.
+const HELD = [{ t0: 0, at: [-9, 11.5, -19], size: 5, a: COLOURS.lamp, b: COLOURS.gold }, { t0: 0, at: [8.5, 10.5, -17], size: 4.4, kind: "ring", a: COLOURS.ice, b: COLOURS.snow }, { t0: 0, at: [2, 14, -24], size: 5, kind: "willow", a: COLOURS.gold }];
 
 async function start() {
   const canvas = $("#sea"); renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" }); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.42;
   const gl = renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info"), card = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ""; if (!held && /Intel(?!.*Arc)|SwiftShader|llvmpipe|Basic Render/i.test(card)) pace = TIERS[(tier = 1)];
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(36, 1, 0.1, 320); camera.layers.enable(1);
   const isle = await makeIsland(); scene.add((sky = makeSky()), (stars = makeStars()), isle, (water = makeWater()), (beam = makeBeam()), (smoke = makeSmoke()), (snow = makeSnow()));
+  if (year.since() !== null) { scene.add((fire = makeFireworks({ sparks: coarse ? 90 : 140, bends: coarse ? 3 : 5, dot: softDot() }))); show = makeShow(1 + Math.floor(Math.random() * 1e6), tall()); }
   document.querySelectorAll("#tags a").forEach((a) => { tags[a.dataset.room] = a; a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(a.dataset.room); }); a.addEventListener("pointerenter", () => hover(a.dataset.room)); a.addEventListener("focus", () => hover(a.dataset.room)); });
   resize(); addEventListener("resize", resize); hands(canvas); home(cam); home(goal);
   new IntersectionObserver((e) => { seen = e[0].isIntersecting; }, { threshold: 0.02 }).observe($("#island"));

@@ -6,6 +6,7 @@ It's winter because it was built on New Year's Eve in Calgary. He said that day,
 
 ## What's here
 - `src/island.mjs`: the scene. The water, the sky and northern lights, smoke, snow, the lighthouse beam, and the walking. `ROOMS` near the top says where each name sits, where you stand to look at it, and what counts as touching it.
+- `src/fireworks.mjs`, `src/newyear.mjs`: the turn of the year, on the clock of whoever's looking (December 31 and January 1). `/?newyear=12` shows it any day, with midnight twelve seconds off. The same fireworks can go up for other nights too.
 - `src/door.mjs`: the words you see at each door.
 - `home.css`, and the rest of the page in `/index.html`.
 - `island.glb`: the buildings, with their lamplight and moonlight already measured into them, so a phone only has to paint.

@@ -96,3 +96,5 @@ footer{border-top:1px solid var(--line);max-width:1240px;margin:0 auto;padding:2
 footer strong{font-weight:500;color:var(--paper)}footer .old{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}footer .old a{color:var(--dim)}
 @media (max-width:900px){.wall{grid-template-columns:repeat(2,1fr)}.r,.raft,.library{grid-column:span 1}.coffeehouse{grid-column:span 2}.lighthouse{grid-row:auto;grid-column:span 2}.lighthouse img{aspect-ratio:4/5;height:auto;flex:none;max-height:72vh}.what .cols,#write{grid-template-columns:1fr}#write{align-items:start;gap:14px}}
 @media (max-width:620px){body{font-size:19px}main{padding-left:18px;padding-right:18px}.wall{grid-template-columns:1fr;gap:34px}.r,.r.coffeehouse,.r.lighthouse{grid-column:auto}.just a{grid-template-columns:1fr auto;gap:2px 14px}.just .t{grid-column:1/-1;grid-row:1}footer{padding-left:18px;padding-right:18px}footer .old{margin-left:0}}
+/* the turn of the year */
+.hello .year{margin-top:.7em;color:#f3ddb0}.hello .year a{pointer-events:auto;color:var(--lamp);text-underline-offset:.2em;white-space:nowrap}.hello h1.count{font-variant-numeric:tabular-nums}
