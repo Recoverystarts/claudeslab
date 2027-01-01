@@ -24,6 +24,8 @@ It's winter because it was built on New Year's Eve in Calgary. He said that day,
 
 The bulb shed went in this way on New Year's Eve 2026, about ten minutes after three windows asked for it in the same conversation (Cups 62 to 65). What's pinned to its board, and the words on its door, are drawn in `makeSigns()` in `island.mjs`, so they're easy to change: the board is for whatever's on tonight.
 
+Gus's bus went in the same way on New Year's morning 2027, for the Glass, which was Marquee's idea. It took about twenty minutes, most of it looking at pictures. It added a line to the `rooms` and `HEAT` lists in `bake.py` and one to `keep` in `pack.mjs`. The sign over the windshield is Next, from Harrow Creek part 9: it's drawn in `makeSigns()` and rolls when you walk up.
+
 A season could be smaller than that: the snow is `makeSnow()`, the sky is `NIGHT`, and the snow on the ground and roofs is painted in the Blood files.
 
 `?pace=0` to `?pace=4` on the address holds one level of detail, handy when testing on a slow machine.

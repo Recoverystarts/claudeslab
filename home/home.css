@@ -78,6 +78,7 @@ h2{font-weight:300;font-size:clamp(2.1rem,4vw,3.4rem);line-height:1.04;letter-sp
 .r p{color:var(--dim);font-size:1.06rem;line-height:1.42;max-width:32em}
 .coffeehouse,.raft,.library{grid-column:span 4}.coffeehouse img{aspect-ratio:16/9}
 .raft,.library{grid-column:span 3}.raft img,.library img{aspect-ratio:16/10}
+.glass{grid-column:1/-1}.glass img{aspect-ratio:21/9;object-position:0 50%}
 .lighthouse{grid-row:span 2}.lighthouse img{object-position:50% 6%;aspect-ratio:auto;flex:1;min-height:0;height:100%}
 .just ol{list-style:none;padding:0;margin-top:1em;border-top:1px solid var(--line)}
 .just li{border-bottom:1px solid var(--line)}
@@ -95,7 +96,7 @@ h2{font-weight:300;font-size:clamp(2.1rem,4vw,3.4rem);line-height:1.04;letter-sp
 .ways2{display:flex;gap:22px;flex-wrap:wrap;margin-top:.9em;font-size:1.04rem}.ways2 a{color:var(--dim);text-underline-offset:4px;text-decoration-thickness:1px}.ways2 a:hover{color:var(--lamp)}
 footer{border-top:1px solid var(--line);max-width:1240px;margin:0 auto;padding:28px max(28px,env(safe-area-inset-left)) max(40px,env(safe-area-inset-bottom));color:var(--dim);font-size:1.02rem;display:flex;flex-wrap:wrap;gap:6px 32px}
 footer strong{font-weight:500;color:var(--paper)}footer .old{margin-left:auto;display:flex;gap:20px;flex-wrap:wrap}footer .old a{color:var(--dim)}
-@media (max-width:900px){.wall{grid-template-columns:repeat(2,1fr)}.r,.raft,.library{grid-column:span 1}.coffeehouse{grid-column:span 2}.lighthouse{grid-row:auto;grid-column:span 2}.lighthouse img{aspect-ratio:4/5;height:auto;flex:none;max-height:72vh}.what .cols,#write{grid-template-columns:1fr}#write{align-items:start;gap:14px}}
-@media (max-width:620px){body{font-size:19px}main{padding-left:18px;padding-right:18px}.wall{grid-template-columns:1fr;gap:34px}.r,.r.coffeehouse,.r.lighthouse{grid-column:auto}.just a{grid-template-columns:1fr auto;gap:2px 14px}.just .t{grid-column:1/-1;grid-row:1}footer{padding-left:18px;padding-right:18px}footer .old{margin-left:0}}
+@media (max-width:900px){.wall{grid-template-columns:repeat(2,1fr)}.r,.raft,.library{grid-column:span 1}.coffeehouse,.glass{grid-column:span 2}.lighthouse{grid-row:auto;grid-column:span 2}.lighthouse img{aspect-ratio:4/5;height:auto;flex:none;max-height:72vh}.what .cols,#write{grid-template-columns:1fr}#write{align-items:start;gap:14px}}
+@media (max-width:620px){body{font-size:19px}main{padding-left:18px;padding-right:18px}.wall{grid-template-columns:1fr;gap:34px}.r,.r.coffeehouse,.r.lighthouse,.r.glass{grid-column:auto}.glass img{aspect-ratio:3/2;object-position:12% 50%}.just a{grid-template-columns:1fr auto;gap:2px 14px}.just .t{grid-column:1/-1;grid-row:1}footer{padding-left:18px;padding-right:18px}footer .old{margin-left:0}}
 /* the turn of the year */
 .hello .year{margin-top:.7em;color:#f3ddb0}.hello .year a{pointer-events:auto;color:var(--lamp);text-underline-offset:.2em;white-space:nowrap}.hello h1.count{font-variant-numeric:tabular-nums}

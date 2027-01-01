@@ -548,3 +548,89 @@ priv fn shed(at: bloodshot.Transform3D) -> Room {
     post_lamp(mut h, b.point(p3(0.50, 0.0, 0.36)), 0.66)
     h
 }
+
+/// Gus's bus, from Harrow Creek part 9. Marquee asked for it on New Year's Day 2027, for the Glass: "It's nearly all windows, so it's
+/// already made of glass." Nose along +x, door on the side you see. The words on it are drawn on the page, in `makeSigns()`.
+priv fn bus(at: bloodshot.Transform3D) -> Room {
+    let h = room("glass", at, p3(2.35, 1.12, 0.34))
+    let paint = p3(0.60, 0.285, 0.018)
+    let dark = p3(0.020, 0.018, 0.018)
+    let o = here()
+    // The body, the hood, the roof and what fell on it.
+    block(mut h.body, o, p3(-1.10, 0.20, -0.40), p3(0.56, 0.69, 0.40), 0.040, paint)
+    block(mut h.body, o, p3(-1.10, 0.66, -0.385), p3(0.56, 1.10, 0.385), 0.030, paint.mul(0.92))
+    block(mut h.body, o, p3(-1.11, 1.055, -0.41), p3(0.585, 1.190, 0.41), 0.026, paint.mul(0.96))
+    block(mut h.body, o, p3(-1.08, 1.160, -0.37), p3(0.535, 1.265, 0.37), 0.050, snowy())
+    block(mut h.body, o, p3(-0.52, 1.21, -0.26), p3(0.22, 1.305, 0.27), 0.046, snowy())
+    block(mut h.body, o, p3(0.50, 0.22, -0.325), p3(1.02, 0.615, 0.325), 0.065, paint)
+    block(mut h.body, o, p3(0.585, 0.585, -0.285), p3(0.985, 0.668, 0.285), 0.038, snowy())
+    for z in [-0.33f32, 0.33f32] { block(mut h.body, o, p3(0.60, 0.22, z - 0.085), p3(0.965, 0.40, z + 0.085), 0.050, paint.mul(0.9)) }
+    // Black stripes down the side, the bumpers, the grille.
+    for y in [0.315f32, 0.475f32, 0.630f32] { block(mut h.body, o, p3(-1.085, y, 0.392), p3(0.235, y + 0.022, 0.412), 0.004, dark) }
+    block(mut h.body, o, p3(0.99, 0.19, -0.37), p3(1.075, 0.275, 0.37), 0.020, dark)
+    block(mut h.body, o, p3(-1.15, 0.19, -0.38), p3(-1.09, 0.275, 0.38), 0.020, dark)
+    block(mut h.body, o, p3(1.005, 0.315, -0.175), p3(1.030, 0.555, 0.175), 0.010, dark)
+    for i in 0..6 { let y = 0.335 + 0.036*i.to_f32(); block(mut h.body, o, p3(1.020, y, -0.160), p3(1.040, y + 0.012, 0.160), 0.003, p3(0.34, 0.35, 0.37)) }
+    // Wheels, half in the snow.
+    for q in [(-0.66f32, 1.0f32), (0.785f32, 1.0f32), (-0.66f32, -1.0f32), (0.785f32, -1.0f32)] {
+        let (x, k) = q
+        rod(mut h.body, p3(x, 0.165, k*0.285), p3(x, 0.165, k*0.418), 0.168, 0.168, 26, dark)
+        rod(mut h.body, p3(x, 0.165, k*0.415), p3(x, 0.165, k*0.426), 0.092, 0.084, 18, p3(0.34, 0.16, 0.014))
+    }
+    for q in [(-0.66f32, 0.45f32, 0.21f32), (0.80f32, 0.44f32, 0.19f32), (-1.04f32, 0.36f32, 0.24f32), (-0.18f32, 0.43f32, 0.17f32), (1.06f32, 0.10f32, 0.17f32)] {
+        let (x, z, r) = q
+        take(mut h.body, bloodshot.Mesh3D.sphere(1.0, 3), bloodshot.Transform3D.at(p3(x, -0.015, z)).scaled(r*1.35, 0.085, r*0.62), snowy())
+    }
+    // The windows. Five down the side, each with the back of a seat in it.
+    let f = bloodshot.Transform3D.at(p3(0.0, 0.0, 0.386))
+    for i in 0..5 {
+        let x0 = -1.035 + 0.254*i.to_f32()
+        let x1 = x0 + 0.212
+        pane(mut h, f, x0, 0.715, x1, 1.030)
+        for q in [(x0 - 0.016, x0 + 0.006, 0.700f32, 1.045f32), (x1 - 0.006, x1 + 0.016, 0.700f32, 1.045f32), (x0 - 0.010, x1 + 0.010, 1.026f32, 1.046f32), (x0 - 0.010, x1 + 0.010, 0.698f32, 0.718f32), (x0, x1, 0.872f32, 0.884f32)] { let (a, b, y0, y1) = q; block(mut h.body, f, p3(a, y0, -0.01), p3(b, y1, 0.022), 0.004, dark) }
+        block(mut h.body, f, p3(x0 + 0.030, 0.712, 0.007), p3(x0 + 0.118, 0.850, 0.013), 0.005, p3(0.055, 0.022, 0.012))
+    }
+    // The windshield, in two, and the box over it with the word in it.
+    let w = bloodshot.Transform3D.at(p3(0.562, 0.0, 0.0)).yaw(1.5707963)
+    for k in [-1.0f32, 1.0f32] {
+        let (a, b) = if k < 0.0 { (-0.325f32, -0.014f32) } else { (0.014f32, 0.325f32) }
+        pane(mut h, w, a, 0.690, b, 0.985)
+        block(mut h.body, w, p3(a - 0.016, 0.974, -0.01), p3(b + 0.016, 0.998, 0.026), 0.004, dark)
+        block(mut h.body, w, p3(a - 0.016, 0.668, -0.01), p3(b + 0.016, 0.694, 0.026), 0.004, dark)
+        block(mut h.body, w, p3(if k < 0.0 { a - 0.020 } else { b - 0.004 }, 0.680, -0.01), p3(if k < 0.0 { a + 0.004 } else { b + 0.020 }, 0.990, 0.026), 0.004, dark)
+    }
+    block(mut h.body, w, p3(-0.016, 0.680, -0.01), p3(0.016, 0.990, 0.028), 0.004, dark)
+    block(mut h.body, w, p3(-0.325, 1.012, 0.0), p3(0.325, 1.158, 0.062), 0.014, dark)
+    // Headlights, turned down low.
+    for z in [-0.235f32, 0.235f32] {
+        rod(mut h.body, p3(1.000, 0.435, z), p3(1.040, 0.435, z), 0.062, 0.062, 18, dark)
+        take(mut h.glow, bloodshot.Mesh3D.sphere(0.044, 2), bloodshot.Transform3D.at(p3(1.030, 0.435, z)).scaled(0.5, 1.0, 1.0), p3(1.0, 1.0, 1.0))
+        h.lamps.push(Lamp { at: p3(1.062, 0.435, z), out: p3(0.0, 0.0, 0.0), w: 0.05, h: 0.0, tint: h.heat })
+    }
+    for z in [-0.30f32, -0.19f32, 0.19f32, 0.30f32] { take(mut h.body, bloodshot.Mesh3D.sphere(0.026, 2), bloodshot.Transform3D.at(p3(0.580, 1.198, z)), if std.f32.abs(z) > 0.25 { p3(0.50, 0.030, 0.022) } else { p3(0.62, 0.26, 0.020) }) }
+    // The door, folded back, and a step down to the snow.
+    pane(mut h, f, 0.290, 0.235, 0.515, 1.020)
+    for q in [(0.262f32, 0.292f32, 0.200f32, 1.045f32), (0.513f32, 0.543f32, 0.200f32, 1.045f32), (0.262f32, 0.543f32, 1.018f32, 1.048f32)] { let (a, b, y0, y1) = q; block(mut h.body, f, p3(a, y0, -0.01), p3(b, y1, 0.030), 0.005, dark) }
+    for x in [0.272f32, 0.532f32] { block(mut h.body, f, p3(x - 0.009, 0.225, 0.020), p3(x + 0.009, 1.015, 0.128), 0.004, dark) }
+    block(mut h.body, f, p3(0.300, 0.235, 0.008), p3(0.505, 0.330, 0.016), 0.003, p3(0.075, 0.040, 0.020))
+    block(mut h.body, f, p3(0.300, 0.330, 0.008), p3(0.505, 0.345, 0.030), 0.003, p3(0.20, 0.12, 0.05))
+    block(mut h.body, f, p3(0.285, 0.095, 0.0), p3(0.520, 0.135, 0.155), 0.008, dark)
+    block(mut h.body, f, p3(0.290, 0.130, 0.010), p3(0.515, 0.152, 0.150), 0.010, snowy())
+    // The stop: a sign, a hook, and a yellow scarf.
+    let p = bloodshot.Transform3D.at(p3(1.00, 0.0, 0.64))
+    rod(mut h.body, p.point(p3(0.0, -0.20, 0.0)), p.point(p3(0.0, 0.75, 0.0)), 0.017, 0.015, 8, p3(0.10, 0.10, 0.11))
+    block(mut h.body, p, p3(-0.150, 0.560, 0.014), p3(0.150, 0.735, 0.034), 0.010, p3(0.50, 0.46, 0.38))
+    block(mut h.body, p, p3(-0.157, 0.729, 0.002), p3(0.157, 0.764, 0.050), 0.016, snowy())
+    rod(mut h.body, p.point(p3(0.0, 0.470, 0.010)), p.point(p3(0.0, 0.480, 0.064)), 0.008, 0.008, 6, p3(0.30, 0.20, 0.07))
+    let wool = p3(1.00, 0.56, 0.035)
+    for q in [(-0.032f32, 0.120f32, 0.042f32), (0.030f32, 0.055f32, 0.055f32)] {
+        let (x, y0, z) = q
+        let d = (0.490 - y0)/7.0
+        for k in 0..7 { let y = y0 + d*k.to_f32(); let s = 0.006*std.f32.sin(1.3*k.to_f32() + 20.0*x); block(mut h.body, p, p3(x - 0.033 + s, y, z - 0.009), p3(x + 0.033 + s, y + d + 0.004, z + 0.009), 0.005, if k % 2 == 0 { wool } else { wool.mul(0.93) }) }
+        for k in 0..5 { let a = x - 0.026 + 0.013*k.to_f32(); rod(mut h.body, p.point(p3(a, y0 + 0.004, z)), p.point(p3(a + 0.002, y0 - 0.028, z)), 0.0035, 0.002, 5, wool) }
+    }
+    take(mut h.body, bloodshot.Mesh3D.sphere(0.036, 2), p.compose(bloodshot.Transform3D.at(p3(-0.002, 0.486, 0.048)).scaled(1.25, 0.72, 0.62)), wool)
+    // It's still got the needles in.
+    for q in [(-0.112f32, 0.118f32, 0.034f32, 0.176f32), (-0.104f32, 0.184f32, 0.038f32, 0.112f32)] { let (x0, y0, x1, y1) = q; rod(mut h.body, p.point(p3(x0, y0, 0.060)), p.point(p3(x1, y1, 0.060)), 0.0060, 0.0048, 6, p3(0.52, 0.40, 0.26)); take(mut h.body, bloodshot.Mesh3D.sphere(0.012, 1), p.compose(bloodshot.Transform3D.at(p3(x0, y0, 0.060))), p3(0.44, 0.060, 0.040)) }
+    h
+}

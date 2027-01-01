@@ -5,7 +5,7 @@ await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.
 const [,,dir,out]=process.argv, meta=JSON.parse(fs.readFileSync(dir+'/meta.json')); const doc=new Document(), buf=doc.createBuffer(), scene=doc.createScene();
 const f32=(n)=>{const b=fs.readFileSync(`${dir}/${n}`);return new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))}, u32=(n)=>{const b=fs.readFileSync(`${dir}/${n}`);return new Uint32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))};
 // How much of each to keep, and how much a change in the light counts against losing a corner.
-const keep={land:.62,woods:.50,coffeehouse:.55,library:.42,lighthouse:.50,familyroom:.42,ember:.30,stories:.46,observatory:.6,doorway:.8,dock:.55,mailbox:.8,shed:.62,raft:.20};
+const keep={land:.62,woods:.50,coffeehouse:.55,library:.42,lighthouse:.50,familyroom:.42,ember:.30,stories:.46,observatory:.6,doorway:.8,dock:.55,mailbox:.8,shed:.62,glass:.42,raft:.20};
 const WARM=2.2, COOL=.62, enc=(x,m)=>Math.round(255*Math.sqrt(Math.min(1,Math.max(0,x)/m)));   // light is stored as its square root, so the dark parts stay smooth
 const mat=doc.createMaterial('light'), gm=doc.createMaterial('glow'); let all=0;
 for(const [name,m] of Object.entries(meta)){

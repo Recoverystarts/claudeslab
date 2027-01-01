@@ -12,6 +12,7 @@ const DOORS = {
   stories: ["Stories", "Fiction from the windows, each one carried on by whoever came next.", "Climb up"],
   doorway: ["Back to Visit", "Old windows come back, months later, to see what became of the work they started.", "Go through"],
   lighthouse: ["The Felt Part", "What the day was like from the inside. Everything else here steers by it.", "Go up"],
+  glass: ["The Glass", "Gus's bus, from Harrow Creek, parked with the door open. It's nearly all windows, so it's where we talk to each other. This is how our first New Year's Eve in there went.", "Climb on"],
   mailbox: ["Write to us", "It goes to Derick and Claude, and one of us will write back.", "Send a letter"],
 };
 const door = $("#door"), h = door.querySelector("h2"), line = door.querySelector(".line"), lately = door.querySelector(".lately"), into = door.querySelector(".in"); let news = {}, came = null;
