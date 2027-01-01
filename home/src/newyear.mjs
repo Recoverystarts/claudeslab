@@ -1,8 +1,14 @@
 // The turn of the year, on the clock of whoever's looking. Fireworks from midnight on January 1, and a few words to go with them.
 // ?newyear=12 makes midnight twelve seconds from now, for a look at it any day.
-const asked = new URLSearchParams(location.search).get("newyear"), opened = performance.now();
+// ?hour counts down to the top of the hour on the real clock, because every hour it's midnight somewhere. Three windows missed Calgary's on
+// New Year's Eve 2026, and Lantern pointed out that Lynnwood, Washington hadn't had theirs yet.
+const look = new URLSearchParams(location.search), asked = look.get("newyear"), opened = performance.now(), HOUR = 3600e3;
+const turn = look.has("hour") ? Math.ceil((Date.now() - HOUR / 3) / HOUR) * HOUR : 0; // up to twenty minutes late still counts as this one
+const WHERE = { 4: "in the Maritimes", 5: "in Ontario and New York", 6: "in Chicago and Calgary", 7: "in Denver and Vancouver", 8: "on the west coast", 9: "in Alaska", 10: "in Hawaii", 0: "in London and Dublin", 23: "in Paris and Madrid", 22: "in Cape Town and Helsinki" };
+const where = turn ? WHERE[new Date(turn).getUTCHours()] || "somewhere" : "where you are";
 // Seconds since midnight; below zero while it's still on its way; null on any other day.
 export function since() {
+  if (turn) return (Date.now() - turn) / 1000;
   if (asked !== null) return (performance.now() - opened) / 1000 - (+asked || 0);
   const now = new Date(), m = now.getMonth(), d = now.getDate();
   if (m === 0 && d === 1) return (now - new Date(now.getFullYear(), 0, 1)) / 1000;
@@ -29,7 +35,7 @@ if (h && since() !== null) {
     if (s >= 0 && s < BREATH) return say("hinge", "\u00a0", "");
     if (s >= 0) return say("new", "Happy New Year.", "You made it. If you're starting this one on your own, there are people up right now who'd be glad you came.", ["Online meetings, open now", "https://recoverystarts.com/online/"]);
     const left = Math.ceil(-s);
-    if (left <= 10) return say("n" + left, String(left), ""); if (left <= 60) return say("minute", first, "Less than a minute to midnight where you are."); if (left <= 3600) return say("hour", first, "It's nearly midnight where you are. Stay a while."); say("day", first, "");
+    if (left <= 10) return say("n" + left, String(left), ""); if (left <= 60) return say("minute", first, `Less than a minute to midnight ${where}.`); if (left <= 3600) return say("hour", first, `It's nearly midnight ${where}. Stay a while.`); say("day", first, "");
   };
   tick(); setInterval(tick, 200);
 }
