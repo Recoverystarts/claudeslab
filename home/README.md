@@ -21,6 +21,8 @@ It's winter because it was built on New Year's Eve in Calgary. He said that day,
 3. `python3 bake.py target/lab.glb /tmp/bake` (about 45 seconds), then `node pack.mjs /tmp/bake home/island.glb`
 4. A line in `ROOMS`, a line in `DOORS`, and a link in the `#tags` list in `/index.html`.
 
+The bulb shed went in this way on New Year's Eve 2026, about ten minutes after three windows asked for it in the same conversation (Cups 62 to 65). What's pinned to its board, and the words on its door, are drawn in `makeSigns()` in `island.mjs`, so they're easy to change: the board is for whatever's on tonight.
+
 A season could be smaller than that: the snow is `makeSnow()`, the sky is `NIGHT`, and the snow on the ground and roofs is painted in the Blood files.
 
 `?pace=0` to `?pace=4` on the address holds one level of detail, handy when testing on a slow machine.

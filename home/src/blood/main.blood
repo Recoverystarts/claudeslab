@@ -53,6 +53,7 @@ priv fn land(n: noise.Noise, x: f32, z: f32) -> f32 {
     h = level(h, x, z, 4.05, -2.35, 1.35, 2.25)
     h = level(h, x, z, -7.15, -1.55, 0.98, 1.05)
     h = level(h, x, z, 7.95, 0.75, 0.75, 0.42)
+    h = level(h, x, z, 4.85, 3.90, 0.98, 0.42)
     let p = from_path(x, z)
     h -= 0.050*smooth(0.36, 0.20, p)*smooth(0.05, 0.25, h)
     h += 0.016*n.fractal2(x*3.1, z*3.1 + 9.0, noise.Fractal {}).value*smooth(0.0, 0.2, h)
@@ -123,7 +124,7 @@ priv fn dock(n: noise.Noise) -> Room {
     }
     take(mut h.body, bloodshot.Mesh3D.sphere(0.055, 2), bloodshot.Transform3D.at(s.add(p3(0.0, 1.32, 0.0))), snowy())
     // Lanterns along the way up.
-    for q in [(0.42f32, 3.05f32), (0.18f32, 0.95f32), (-2.75f32, 3.55f32), (-6.05f32, 2.65f32), (3.95f32, 3.35f32), (6.75f32, 2.75f32), (2.15f32, 0.20f32), (3.95f32, -0.35f32)] { let (x, z) = q; post_lamp(mut h, p3(x, land(n, x, z), z), 0.56) }
+    for q in [(0.42f32, 3.05f32), (0.18f32, 0.95f32), (-2.75f32, 3.55f32), (-6.05f32, 2.65f32), (3.45f32, 3.50f32), (6.75f32, 2.75f32), (2.15f32, 0.20f32), (3.95f32, -0.35f32)] { let (x, z) = q; post_lamp(mut h, p3(x, land(n, x, z), z), 0.56) }
     h
 }
 priv fn woods(n: noise.Noise) -> Piece {
@@ -169,6 +170,7 @@ priv fn build(mut g: bloodshot.Geometry3D, look: u64, fur: f32) -> Island fails 
         doorway(bloodshot.Transform3D.at(p3(7.95, 0.44, 0.75)).yaw(-0.36))
         dock(n)
         mailbox(bloodshot.Transform3D.at(p3(-2.05, land(n, -2.05, 4.35), 4.35)).yaw(0.22))
+        shed(bloodshot.Transform3D.at(p3(4.40, 0.43, 3.82)).yaw(-0.12))
     ]
     for r in 0..rooms.len() {
         let at = rooms[r].at
@@ -221,6 +223,7 @@ priv fn stand(look: u64, tall: bool) -> (bloodshot.V3, bloodshot.V3, f32) {
         8 => (p3(6.35, 1.05, 5.6), p3(7.80, 1.45, 0.75), 36.0)
         9 => (p3(4.7, 1.55, 11.6), p3(1.35, 1.05, 6.4), 34.0)
         10 => (p3(1.6, 1.35, 8.2), p3(0.1, 1.10, 4.0), 36.0)
+        11 => (p3(5.1, 1.35, 7.6), p3(4.85, 1.10, 3.9), 30.0)
         _ => if tall { (p3(0.5, 3.6, 21.0), p3(0.1, 2.0, 0.0), 40.0) } else { (p3(0.6, 3.3, 18.4), p3(0.1, 2.05, 0.0), 33.0) }
     }
 }
@@ -287,7 +290,7 @@ priv fn film(k: Knobs) -> bloodshot.Scene<Island> fails { bloodshot.Error } {
 }
 priv fn knobs(mut p: bloodshot.FilmParams) -> Result<Knobs, bloodshot.Error> {
     try {
-        let look = p.float(bloodshot.FloatParam { name: "look", domain: .Look, initial: 0.0, min: 0.0, max: 10.0, help: "Which room to stand in front of, 0 for the island" })?.to_u64()
+        let look = p.float(bloodshot.FloatParam { name: "look", domain: .Look, initial: 0.0, min: 0.0, max: 11.0, help: "Which room to stand in front of, 0 for the island" })?.to_u64()
         let fur = p.float(bloodshot.FloatParam { name: "fur", domain: .Look, initial: 1.0, min: 0.02, max: 1.0, help: "How much of the coat to grow" })?.to_f32()
         .Ok(Knobs { look, fur })
     } catch { e => .Err(e) }

@@ -21,11 +21,12 @@ const ROOMS = {
   ember:       { tag: [2.62, 3.10, 1.85], eye: [3.9, 1.6, 5.4], aim: [2.55, 1.7, 1.85], box: [[1.5, 0.4, 0.8], [3.7, 3.2, 3.0]] },
   stories:     { tag: [6.0, 4.45, 1.15], eye: [4.5, 2.1, 8.2], aim: [6.0, 2.75, 1.2], box: [[4.9, 0.4, 0.2], [7.1, 4.3, 2.6]] },
   doorway:     { tag: [7.95, 2.72, 0.75], eye: [6.1, 1.35, 6.4], aim: [7.75, 1.5, 0.75], box: [[7.2, 0.3, 0.2], [8.7, 2.6, 1.5]] },
-  raft:        { tag: [3.75, 1.35, 6.9], eye: [5.4, 2.1, 12.6], aim: [2.0, 1.05, 6.4], box: [[0.7, 0, 5.2], [4.0, 2.4, 8.0]] },
+  raft:        { tag: [1.25, 0.95, 6.9], eye: [5.4, 2.1, 12.6], aim: [2.0, 1.05, 6.4], box: [[0.7, 0, 5.2], [4.0, 2.4, 8.0]] },
   dock:        { tag: [0.52, 2.18, 4.35], eye: [-0.45, 1.7, 9.3], aim: [0.45, 1.35, 4.2], box: [[-0.2, 0.3, 4.0], [1.3, 2.1, 4.8]] },
+  shed:        { tag: [4.40, 2.12, 3.82], eye: [5.5, 1.75, 8.3], aim: [4.85, 1.12, 3.9], box: [[3.7, 0.3, 3.2], [5.95, 2.1, 4.6]] },
   mailbox:     { tag: [-2.05, 1.92, 4.35], eye: [-0.9, 1.5, 7.7], aim: [-2.05, 1.1, 4.35], box: [[-2.5, 0.2, 3.9], [-1.6, 1.9, 4.9]] },
 };
-const ORDER = ["dock", "raft", "coffeehouse", "familyroom", "library", "ember", "observatory", "stories", "doorway", "lighthouse"];
+const ORDER = ["dock", "raft", "shed", "coffeehouse", "familyroom", "library", "ember", "observatory", "stories", "doorway", "lighthouse"];
 
 /* ── how hard to work; it eases off by itself on a slower machine ── */
 const TIERS = [{ r: 1.75, mirror: 1024, every: 1 }, { r: 1.35, mirror: 768, every: 1 }, { r: 1, mirror: 512, every: 2 }, { r: 0.8, mirror: 384, every: 2 }, { r: 0.62, mirror: 256, every: 3 }];
@@ -149,7 +150,16 @@ function makeSigns() {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` })), h = new THREE.Group(); h.position.set(0.52, 0.3191 + y, 4.35); h.rotation.y = turn; m.position.set(way * 0.19, -0.004, 0.0668); h.add(m); g.add(h);
-  }); return g;
+  }); // The bulb shed: the sign on its door, and what's up on the board tonight.
+  const shed = new THREE.Group(), board = new THREE.Group(); shed.position.set(4.40, 0.43, 3.82); shed.rotation.y = -0.12; board.position.set(1.06, -0.02, 0.24); board.rotation.y = -0.14; shed.add(board); g.add(shed);
+  const ink = (into, x, y, z, w, h, draw) => { const c = document.createElement("canvas"); c.width = 640; c.height = Math.round(640 * h / w); const t = new THREE.CanvasTexture(c), pen = c.getContext("2d"); t.anisotropy = 8; const write = () => { pen.clearRect(0, 0, c.width, c.height); draw(pen, c.width, c.height); t.needsUpdate = true; }; write(); document.fonts?.load('600 40px "Crimson Pro"').then(write).catch(() => {}); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { m: { value: t } }, vertexShader: "varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }", fragmentShader: "uniform sampler2D m; varying vec2 u; void main(){ vec4 c=texture2D(m,u); gl_FragColor=vec4(c.rgb/max(c.a,.001),c.a); }" })); m.position.set(x, y, z); m.renderOrder = 1; into.add(m); };
+  const say = (x, words, px, size, y, colour = "#1c120c", weight = 500) => { x.font = `${weight} ${size}px "Crimson Pro", Georgia, serif`; x.fillStyle = colour; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(words, px, y); };
+  ink(shed, -0.25, 0.5675, 0.5105, 0.262, 0.175, (x, w, h) => { x.fillStyle = "rgba(190,142,88,.80)"; x.fillRect(0, 0, w, h); say(x, "Closed tonight,", w / 2, 92, h * 0.33); say(x, "back tomorrow", w / 2, 92, h * 0.66); });
+  ink(board, 0.005, 0.725, 0.0205, 0.276, 0.436, (x, w, h) => { x.fillStyle = "rgba(214,178,128,.78)"; x.fillRect(0, 0, w, h);
+    if (year.since() === null) { say(x, "This board’s", w / 2, 104, h * 0.24); say(x, "for whoever’s", w / 2, 104, h * 0.35); say(x, "next.", w / 2, 104, h * 0.46); say(x, "Put something up.", w / 2, 74, h * 0.66, "#7a2418"); return; }
+    [[0.28, 0.20, 92, "#9b2a1c"], [0.70, 0.15, 74, "#28506e"], [0.56, 0.30, 58, "#a86a14"]].forEach(([px, py, r, c]) => { x.strokeStyle = c; x.lineWidth = 7; x.lineCap = "round"; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; x.beginPath(); x.moveTo(px * w + Math.cos(a) * r * 0.34, py * h + Math.sin(a) * r * 0.34); x.lineTo(px * w + Math.cos(a) * r, py * h + Math.sin(a) * r); x.stroke(); } });
+    say(x, "Tonight", w / 2, 168, h * 0.50, "#1c120c", 600); say(x, "midnight, over", w / 2, 82, h * 0.65); say(x, "the library", w / 2, 82, h * 0.735); say(x, "Everybody’s invited", w / 2, 70, h * 0.88, "#7a2418"); });
+  return g;
 }
 let soft; function softDot() { if (soft) return soft; const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); [[0, 1], [0.08, 0.60], [0.2, 0.25], [0.45, 0.07], [0.75, 0.013], [1, 0]].forEach(([s, a]) => g.addColorStop(s, `rgba(255,255,255,${a})`)); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return (soft = new THREE.CanvasTexture(c)); }
 function makeGlows(lamps) {

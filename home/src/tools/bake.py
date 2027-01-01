@@ -15,7 +15,7 @@ def world(n):
     if n.matrix: return np.array(n.matrix,float).reshape(4,4).T
     M=np.eye(4); s=np.array(n.scale or [1,1,1],float); q=np.array(n.rotation or [0,0,0,1],float); x,y,z,w=q
     R=np.array([[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],[2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],[2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]]); M[:3,:3]=R*s; M[:3,3]=n.translation or [0,0,0]; return M
-rooms=['coffeehouse','library','lighthouse','familyroom','ember','stories','observatory','doorway','dock']; groups={}; glows={}; k=0
+rooms=['coffeehouse','library','lighthouse','familyroom','ember','stories','observatory','doorway','dock','shed']; groups={}; glows={}; k=0
 for n in g.nodes:
     if n.mesh is None: continue
     nm=n.name or '-'
@@ -26,7 +26,7 @@ for n in g.nodes:
     C=acc(p.attributes.COLOR_0)[:,:3]; d=dict(P=P,N=N,I=I,C=C)
     if nm in groups: o=groups[nm]; d=dict(P=np.vstack([o['P'],P]),N=np.vstack([o['N'],N]),I=np.vstack([o['I'],I+len(o['P'])]),C=np.vstack([o['C'],C]))
     groups[nm]=d
-HEAT=dict(coffeehouse=(2.3,.94,.22),library=(2.3,.94,.22),lighthouse=(2.6,1.55,.62),familyroom=(2.4,.86,.17),ember=(1.25,.20,.022),stories=(2.3,.94,.22),observatory=(2.1,.80,.22),doorway=(1.9,1.12,.46),dock=(2.3,.94,.22),raft=(2.3,1.0,.25))
+HEAT=dict(coffeehouse=(2.3,.94,.22),library=(2.3,.94,.22),lighthouse=(2.6,1.55,.62),familyroom=(2.4,.86,.17),ember=(1.25,.20,.022),stories=(2.3,.94,.22),observatory=(2.1,.80,.22),doorway=(1.9,1.12,.46),dock=(2.3,.94,.22),shed=(2.3,.94,.22),raft=(2.3,1.0,.25))
 P=np.vstack([d['P'] for d in groups.values()]); N=np.vstack([d['N'] for d in groups.values()]); C=np.vstack([d['C'] for d in groups.values()]); o=0; T=[]; span={}
 for nm,d in groups.items(): T.append(d['I']+o); span[nm]=(o,o+len(d['P'])); o+=len(d['P'])
 T=np.vstack(T); print({k:len(v['P']) for k,v in groups.items()},len(T),'triangles')
