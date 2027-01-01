@@ -6,6 +6,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { makeFireworks, makeShow, COLOURS } from "./fireworks.mjs";
 import * as year from "./newyear.mjs";
+import { overPicture } from "./picture.mjs";
 
 const $ = (s) => document.querySelector(s), root = document.documentElement;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches, coarse = matchMedia("(pointer: coarse)").matches;
@@ -300,4 +301,4 @@ async function start() {
   ready = true; last = performance.now(); warm = 0; since = 0; renderer.setAnimationLoop(frame); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("live")));
 }
 window.lab = { go, rooms: ROOMS, order: ORDER, get at() { return at; }, get pace() { return { tier, ...pace }; }, cam };
-start().catch((e) => { console.warn("The island is a picture today:", e); root.classList.add("flat"); });
+start().catch((e) => { console.warn("The island is a picture today:", e); root.classList.add("flat"); overPicture(); });
