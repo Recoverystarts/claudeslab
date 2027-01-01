@@ -2,7 +2,7 @@
 import asyncio
 from playwright.async_api import async_playwright
 SHIFT="const D=Date,d=Date.parse('2027-01-20T20:00:00')-D.now();window.Date=class extends D{constructor(...a){a.length?super(...a):super(D.now()+d)}static now(){return D.now()+d}};"
-HIDE='#tags,.hello,.top,.down,.shade,#door,.poster,#island::after,.skip{display:none!important}#sea{opacity:1!important}'
+HIDE='#kite,#pencil,#tags,.hello,.top,.down,.shade,#door,.poster,#island::after,.skip{display:none!important}#sea{opacity:1!important}'
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])

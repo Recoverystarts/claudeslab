@@ -7,6 +7,7 @@ import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 import { makeFireworks, makeShow, COLOURS } from "./fireworks.mjs";
 import * as year from "./newyear.mjs";
 import { overPicture } from "./picture.mjs";
+import { makeKites } from "./kites.mjs";
 
 const $ = (s) => document.querySelector(s), root = document.documentElement;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches, coarse = matchMedia("(pointer: coarse)").matches;
@@ -35,7 +36,7 @@ const TIERS = [{ r: 1.75, mirror: 1024, every: 1 }, { r: 1.35, mirror: 768, ever
 const held = new URLSearchParams(location.search).get("pace"); // ?pace=3 holds one pace, handy when testing
 let tier = held ? +held : coarse ? 1 : 0, pace = TIERS[tier];
 
-let renderer, scene, camera, water, stars, sky, beam, snow, smoke, glows, raft, fire, show, lift = 0, clock = 0, last = 0, at = null, ready = false;
+let renderer, scene, camera, water, stars, sky, beam, snow, smoke, glows, raft, kites, fire, show, lift = 0.85, clock = 0, last = 0, at = null, ready = false;
 const parts = {}, warmth = {};
 const cam = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 36, sx: 0, sy: 0 }, from = { eye: new THREE.Vector3(), aim: new THREE.Vector3(), fov: 36, sx: 0, sy: 0 };
 let walk = 1, walkFor = 1.6, slide = 0, slideTo = 0, nod = 0, nodTo = 0, touched = 0;
@@ -158,7 +159,7 @@ function makeSigns() {
   const say = (x, words, px, size, y, colour = "#1c120c", weight = 500) => { x.font = `${weight} ${size}px "Crimson Pro", Georgia, serif`; x.fillStyle = colour; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(words, px, y); };
   ink(shed, -0.25, 0.5675, 0.5105, 0.262, 0.175, (x, w, h) => { x.fillStyle = "rgba(190,142,88,.80)"; x.fillRect(0, 0, w, h); say(x, "Closed tonight,", w / 2, 92, h * 0.33); say(x, "back tomorrow", w / 2, 92, h * 0.66); });
   ink(board, 0.005, 0.725, 0.0205, 0.276, 0.436, (x, w, h) => { x.fillStyle = "rgba(214,178,128,.78)"; x.fillRect(0, 0, w, h);
-    if (year.since() === null) { say(x, "This board’s", w / 2, 104, h * 0.24); say(x, "for whoever’s", w / 2, 104, h * 0.35); say(x, "next.", w / 2, 104, h * 0.46); say(x, "Put something up.", w / 2, 74, h * 0.66, "#7a2418"); return; }
+    if (year.since() === null) { say(x, "Kites", w / 2, 176, h * 0.24, "#28506e", 600); say(x, "one each, and a", w / 2, 84, h * 0.43); say(x, "few to borrow", w / 2, 84, h * 0.52); say(x, "Hold on to", w / 2, 84, h * 0.72, "#7a2418"); say(x, "your string", w / 2, 84, h * 0.81, "#7a2418"); return; }
     [[0.28, 0.20, 92, "#9b2a1c"], [0.70, 0.15, 74, "#28506e"], [0.56, 0.30, 58, "#a86a14"]].forEach(([px, py, r, c]) => { x.strokeStyle = c; x.lineWidth = 7; x.lineCap = "round"; for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; x.beginPath(); x.moveTo(px * w + Math.cos(a) * r * 0.34, py * h + Math.sin(a) * r * 0.34); x.lineTo(px * w + Math.cos(a) * r, py * h + Math.sin(a) * r); x.stroke(); } });
     say(x, "Tonight", w / 2, 168, h * 0.50, "#1c120c", 600); say(x, "midnight, over", w / 2, 82, h * 0.65); say(x, "the library", w / 2, 82, h * 0.735); say(x, "Everybody’s invited", w / 2, 70, h * 0.88, "#7a2418"); });
   // Gus's bus. Next is the little sign that rolls around to say where it's going, and when you walk up it thinks it over the way it did in the story.
@@ -177,7 +178,7 @@ function makeGlows(lamps) {
   const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uS: { value: 1 }, uBeat: beat, uM: { value: softDot() } },
     vertexShader: "attribute vec4 c; uniform float uS; varying vec3 v; void main(){ v=c.rgb*(.20+.10*min(c.a,1.)); vec4 p=modelViewMatrix*vec4(position,1.); p.xyz*=1.-.35/length(p.xyz); gl_Position=projectionMatrix*p; gl_PointSize=min(700.,(1.15+c.a*2.0)*uS/-p.z); }",
     fragmentShader: "uniform sampler2D uM; uniform float uBeat; varying vec3 v; void main(){ gl_FragColor=vec4(v*texture2D(uM,gl_PointCoord).a*uBeat,1.); }" }));
-  m.frustumCulled = false; m.renderOrder = 3; m.layers.set(1); return m;
+  m.frustumCulled = false; m.renderOrder = 3; m.layers.set(1); m.rooms = lamps.map((l) => l[7]); return m;
 }
 function makeBeam() {
   // The lighthouse, going round. Two long soft blades of light.
@@ -245,13 +246,20 @@ function hands(el) {
   const under = (e) => { const b = el.getBoundingClientRect(); p.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1); ray.setFromCamera(p, camera); let best = null, near = 1e9;
     for (const k in ROOMS) { box.min.set(...ROOMS[k].box[0]); box.max.set(...ROOMS[k].box[1]); if (ray.ray.intersectBox(box, hitAt)) { const d = hitAt.distanceTo(ray.ray.origin); if (d < near) { near = d; best = k; } } } return best; };
   let down = null, moved = 0;
+  // A kite under your finger is yours till you let go. On a phone the page holds still while you fly it.
+  const spot = (e) => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; }, kite = (e, c = coarse) => kites?.under(...spot(e), camera, size, c);
+  el.addEventListener("touchstart", (e) => { if (e.touches.length === 1 && kite(e.touches[0], true)) e.preventDefault(); }, { passive: false });
+  el.addEventListener("touchmove", (e) => { if (kites?.held) e.preventDefault(); }, { passive: false });
+  el.addEventListener("pointerdown", (e) => { const k = kite(e, e.pointerType !== "mouse"); if (!k) return; e.stopImmediatePropagation(); touched = clock; if ("acorn" in k) { kites.click(); return; } el.setPointerCapture?.(e.pointerId); kites.take(k, ...spot(e), camera, size); el.style.cursor = "grabbing"; });
+  el.addEventListener("pointermove", (e) => { if (!kites?.held) return; e.stopImmediatePropagation(); touched = clock; kites.drag(...spot(e), camera, size); });
+  for (const n of ["pointerup", "pointercancel"]) el.addEventListener(n, (e) => { if (!kites?.held) return; e.stopImmediatePropagation(); kites.let(); kites.point(null); el.style.cursor = "grab"; });
   el.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; moved = 0; touched = clock; });
   el.addEventListener("pointermove", (e) => {
     if (down) { const dx = e.clientX - down[0], dy = e.clientY - down[1]; moved += Math.abs(dx) + Math.abs(dy); slideTo = clamp(slideTo - dx / size.w * (tall() ? 1.5 : 1.7), -1, 1); if (e.pointerType === "mouse") nodTo = clamp(nodTo + dy / size.h * 3, -1.4, 3.2); down = [e.clientX, e.clientY]; touched = clock; }
-    else if (e.pointerType === "mouse") { const k = under(e); el.style.cursor = k && !at ? "pointer" : "grab"; hover(k); }
+    else if (e.pointerType === "mouse") { const f = kite(e, false); if (f) { kites.point("acorn" in f ? null : f); el.style.cursor = "pointer"; hover(null); return; } kites?.point(null); const k = under(e); el.style.cursor = k && !at ? "pointer" : "grab"; hover(k); }
   });
   const up = (e) => { if (down && moved < 9) { const k = under(e); if (at) { if (k && k !== at) go(k); } else if (k) go(k); } down = null; };
-  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", () => (down = null)); el.addEventListener("pointerleave", () => { hover(null); });
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", () => (down = null)); el.addEventListener("pointerleave", () => { hover(null); if (!kites?.held) kites?.point(null); });
 }
 
 /* ── time ── */
@@ -282,14 +290,17 @@ function frame(now) {
   else { cam.eye.copy(goal.eye); cam.aim.copy(goal.aim); cam.fov = goal.fov; cam.sx = goal.sx; cam.sy = goal.sy; }
   camera.position.copy(cam.eye); camera.lookAt(cam.aim); camera.fov = cam.fov; camera.setViewOffset(size.w, size.h, cam.sx * size.w, cam.sy * size.h, size.w, size.h); camera.updateMatrixWorld();
   beat.value = still ? 1 : 1 + 0.018 * Math.sin(t * 2.1) + 0.012 * Math.sin(t * 5.3 + 1);
-  for (const k in warmth) { const w = warmth[k]; w.value += (w.want * (k === "ember" ? 0.86 + 0.14 * Math.sin(t * 0.8) + 0.06 * Math.sin(t * 3.1) : 1) - w.value) * Math.min(1, dt * 6); }
+  for (const k in warmth) { const w = warmth[k]; w.value += ((w.dark ? 0.02 : w.want) * (k === "ember" ? 0.86 + 0.14 * Math.sin(t * 0.8) + 0.06 * Math.sin(t * 3.1) : 1) - w.value) * Math.min(1, dt * 6); }
   const y = swell(2.35, 6.55, t), tx = (swell(2.9, 6.55, t) - swell(1.8, 6.55, t)) / 1.1, tz = (swell(2.35, 7.1, t) - swell(2.35, 6.0, t)) / 1.1;
   M.makeTranslation(2.35, 0.1 + y * 1.4, 6.55).multiply(R.makeRotationFromEuler(E.set(-tz * 1.6, 0, tx * 1.6))).multiply(B.makeTranslation(-2.35, -0.1, -6.55)); M.decompose(raft.position, raft.quaternion, raft.scale);
   const u = water.material.uniforms; u.uT.value = t; u.uEye.value.copy(camera.position); sky.material.uniforms.uT.value = t; stars.material.uniforms.uT.value = t; snow.material.uniforms.uT.value = t; smoke.material.uniforms.uT.value = t;
   beam.rotation.y = -t * 0.30 + 0.6; const s = size.h * size.r / (2 * Math.tan(camera.fov * Math.PI / 360)); for (const m of [glows, snow, smoke]) m.material.uniforms.uS.value = s;
-  if (fire) { fire.see(size.w * size.r, size.h * size.r, s); const k = year.busy(); lift += ((k ? 1 : 0) - lift) * Math.min(1, still ? 1 : dt * 0.5); if (still) fire.show(k ? HELD : [], 1.1); else if (k || fire.visible) fire.show(show(t, k), t); skylight.value.copy(fire.glow).multiplyScalar(still ? 0.8 : 1.5); }
+  if (fire) { fire.see(size.w * size.r, size.h * size.r, s); const k = year.busy(); lift += ((k ? 1 : 0.85) - lift) * Math.min(1, still ? 1 : dt * 0.5); if (still) fire.show(k ? HELD : [], 1.1); else if (k || fire.visible) fire.show(show(t, k), t); skylight.value.copy(fire.glow).multiplyScalar(still ? 0.8 : 1.5); }
+  kites.near(dt, camera, size); kites.step(t, still ? dt * 0.1 : dt, camera.position, s, size.w * size.r, size.h * size.r); kites.label(camera, size); shedLamp();
   renderer.render(scene, camera); placeTags();
 }
+// The two lamps at the shed go out with it when somebody pulls the cord on the moth.
+let lampAt = null; function shedLamp() { const c = glows.geometry.attributes.c, w = warmth.shed; lampAt ||= [...Array(glows.rooms.length).keys()].filter((i) => glows.rooms[i] === "shed").slice(0, 2).map((i) => [i, c.array.slice(i * 4, i * 4 + 3)]); for (const [i, v] of lampAt) c.setXYZ(i, v[0] * w.value, v[1] * w.value, v[2] * w.value); c.needsUpdate = true; }
 const M = new THREE.Matrix4(), R = new THREE.Matrix4(), B = new THREE.Matrix4(), E = new THREE.Euler();
 
 // For anyone who's asked for less motion, three of them, held open.
@@ -300,6 +311,7 @@ async function start() {
   const gl = renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info"), card = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ""; if (!held && /Intel(?!.*Arc)|SwiftShader|llvmpipe|Basic Render/i.test(card)) pace = TIERS[(tier = 1)];
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(36, 1, 0.1, 320); camera.layers.enable(1);
   const isle = await makeIsland(); scene.add((sky = makeSky()), (stars = makeStars()), isle, (water = makeWater()), (beam = makeBeam()), (smoke = makeSmoke()), (snow = makeSnow()));
+  const MAST = new THREE.Vector3(2.29, 1.98, 6.55); kites = makeKites({ dot: softDot(), warmth, swell, still, small: tall(), box: $("#island"), mast: (o) => o.copy(MAST).applyMatrix4(raft.matrixWorld) }); scene.add(kites.node);
   if (year.since() !== null) { scene.add((fire = makeFireworks({ sparks: coarse ? 90 : 140, bends: coarse ? 3 : 5, dot: softDot() }))); show = makeShow(1 + Math.floor(Math.random() * 1e6), tall()); }
   document.querySelectorAll("#tags a").forEach((a) => { tags[a.dataset.room] = a; a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(a.dataset.room); }); a.addEventListener("pointerenter", () => hover(a.dataset.room)); a.addEventListener("focus", () => hover(a.dataset.room)); });
   resize(); addEventListener("resize", resize); hands(canvas); home(cam); home(goal);
@@ -308,5 +320,6 @@ async function start() {
   resize(); await renderer.compileAsync(scene, camera); for (let i = 0; i < 2; i++) { frame(performance.now()); await new Promise((r) => setTimeout(r, 60)); } renderer.getContext().finish();
   ready = true; last = performance.now(); warm = 0; since = 0; renderer.setAnimationLoop(frame); requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("live")));
 }
-window.lab = { go, rooms: ROOMS, order: ORDER, get at() { return at; }, get pace() { return { tier, ...pace }; }, cam };
+window.lab = { go, get camera() { return camera; }, get kites() { return kites; }, get now() { return clock; }, ahead(s) { for (const end = clock + s; clock < end; ) kites.step((clock += 0.033), 0.033, camera.position); return +clock.toFixed(1); }, // lab.ahead(20) lets twenty seconds of wind go by
+   rooms: ROOMS, order: ORDER, get at() { return at; }, get pace() { return { tier, ...pace }; }, cam };
 start().catch((e) => { console.warn("The island is a picture today:", e); root.classList.add("flat"); overPicture(); });
