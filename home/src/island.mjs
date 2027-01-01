@@ -208,7 +208,7 @@ function makeSnow() {
 /* ── where you're standing ── */
 function home(into) {
   if (tall()) { into.eye.set(slide * 6.2 + 0.4, 3.5 + nod, 19.5); into.aim.set(slide * 6.2, 2.15 + nod * 0.4, 0); into.fov = 46; into.sx = 0; into.sy = 0.135 - 0.045 * lift; }
-  else { const wide = innerWidth / innerHeight, k = wide < 1.45 ? 1.45 / wide : 1; into.eye.set(slide * 5.2 + 0.5, 3.45 + nod, 20.6 * k); into.aim.set(slide * 1.0 + 0.1, 2.65 + nod * 0.25, 0); into.fov = 36; into.sx = 0; into.sy = 0.055 - 0.065 * lift; }
+  else { const wide = innerWidth / innerHeight, k = wide < 1.58 ? 1.58 / wide : 1; into.eye.set(slide * 5.2 + 0.5, 3.45 + nod, 20.6 * k); into.aim.set(slide * 1.0 + 0.1, 2.65 + nod * 0.25, 0); into.fov = 36; into.sx = 0; into.sy = 0.055 - 0.065 * lift; }
   return into;
 }
 function door(name, into) {
